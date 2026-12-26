@@ -167,6 +167,11 @@ nav.tabs::-webkit-scrollbar{display:none}
 .destRow{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
   border-radius:14px;padding:9px 13px;margin-bottom:7px}
 .destRow .grow{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.destRow input.catNameInput{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);
+  border-radius:12px;background:#fbfbfd;font-size:16px;font-weight:600}
+.destRow .saveCatBtn{flex:0 0 auto;padding:8px 13px;border-radius:980px;
+  background:var(--accent);color:#fff;font-weight:700;font-size:13px}
+.destRow .saveCatBtn:active{transform:scale(.94)}
 .dragHandle{flex:none;width:34px;height:34px;margin:-6px 0 -6px -6px;display:flex;align-items:center;justify-content:center;
   font-size:17px;color:var(--muted);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
   -webkit-tap-highlight-color:transparent;border-radius:10px}
@@ -455,7 +460,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.6（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.7（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -486,12 +491,12 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
       <div class="templates" id="templateChips"></div></div>
     <div class="twoCol">
       <div class="field"><label>宛先</label><select id="fDestination"></select></div>
-      <div class="field"><label>区分</label><input id="fCategory" list="categoryList" placeholder="例：予約・設備・清掃">
-        <datalist id="categoryList"></datalist></div>
+      <div class="field"><label>区分</label><select id="fCategory"></select></div>
     </div>
     <div class="field" id="ruleCatField" style="display:none"><label>ルールの項目</label><select id="fRuleCategory"></select></div>
     <div class="twoCol">
-      <div class="field"><label>記入者</label><input id="fAuthor" list="staffList" placeholder="名前"></div>
+      <div class="field"><label>記入者</label><select id="fAuthor"></select>
+        <input id="fAuthorFree" placeholder="記入者名を入力" style="display:none;margin-top:6px"></div>
       <div class="field"><label>担当者</label><input id="fAssignee" list="staffList" placeholder="名前（任意）"><datalist id="staffList"></datalist></div>
     </div>
     <div class="twoCol">
@@ -528,7 +533,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <h2 id="recModalTitle">定例を追加</h2>
     <div class="field"><label>内容 *</label><input id="rContent" placeholder="例：塩素補充"></div>
     <div class="twoCol">
-      <div class="field"><label>区分</label><input id="rCategory" placeholder="例：設備・清掃"></div>
+      <div class="field"><label>区分</label><select id="rCategory"></select></div>
       <div class="field"><label>担当者</label><input id="rAssignee" list="staffList" placeholder="名前（任意）"></div>
     </div>
     <div class="field"><label>繰り返し</label>
@@ -630,10 +635,18 @@ const TEMPLATES_FALLBACK_KEY = "handover-templates-fallback-v1";
 const DEFAULT_STAFF = ["川口","村中","林","藤井","作下","戸田","大野","内野",
   "福山","栗原","芳","米山","宝村","村山","立山","松元"];
 const STAFF_FALLBACK_KEY = "handover-staff-fallback-v1";
+/* 区分の初期選択肢（本番は handover_categories テーブルで全スタッフ共有。
+   テーブル未作成時はこの端末の localStorage に保存して使う） */
+const DEFAULT_CATEGORIES = ["予約","設備","清掃"];
+const CATEGORIES_FALLBACK_KEY = "handover-categories-fallback-v1";
 const TODOS_LOCAL_KEY = "handover-todos-local-v1"; // TODOは個人用：この端末だけに保存（共有しない）
 function defaultStaffRows(){
   const now = new Date().toISOString();
   return DEFAULT_STAFF.map((name,i)=>({id:"default-staff-"+(i+1), name, sort_order:i+1, created_at:now}));
+}
+function defaultCategoryRows(){
+  const now = new Date().toISOString();
+  return DEFAULT_CATEGORIES.map((name,i)=>({id:"default-category-"+(i+1), name, sort_order:i+1, created_at:now, updated_at:now}));
 }
 function defaultTemplateRows(){
   // uid() 定義前にも呼ばれるため、初期行のidは固定文字列にする
@@ -649,6 +662,7 @@ let state = {
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
   templates: defaultTemplateRows(), templatesUnavailable: false,
   staff: defaultStaffRows(), staffUnavailable: false,
+  categories: defaultCategoryRows(), categoriesUnavailable: false,
   todos: [],
   myName: "", selectedStaff: null,
   snapshots: [], snapshotsLoaded: false, snapshotsUnavailable: false,
@@ -876,7 +890,7 @@ function demoSeed(){
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:15,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now}
     ],
     cards: [], history: [], snapshots: [], templates: defaultTemplateRows(),
-    staff: defaultStaffRows()
+    staff: defaultStaffRows(), categories: defaultCategoryRows()
   };
 }
 function demoLoad(){
@@ -885,6 +899,7 @@ function demoLoad(){
     if(raw){ const db = JSON.parse(raw); if(!db.snapshots) db.snapshots = [];
       if(!Array.isArray(db.templates)) db.templates = defaultTemplateRows();
       if(!Array.isArray(db.staff)) db.staff = defaultStaffRows();
+      if(!Array.isArray(db.categories)) db.categories = defaultCategoryRows();
       return db; }
   }catch(e){}
   const seed = demoSeed();
@@ -899,7 +914,8 @@ const TABLES = {
   ruleCategories:"handover_rule_categories", recurring:"handover_recurring",
   history:"handover_history", snapshots:"handover_snapshots",
   templates:"handover_templates",
-  staff:"handover_staff"
+  staff:"handover_staff",
+  categories:"handover_categories"
 };
 
 function sortTemplates(list){
@@ -995,6 +1011,43 @@ async function loadStaffTodos(){
   if(state.selectedStaff && !state.staff.some(x=>x.name===state.selectedStaff))
     state.selectedStaff = null;
 }
+function sortCategories(list){
+  return [...list].sort((a,b)=>((a.sort_order||0)-(b.sort_order||0)) ||
+    String(a.created_at||"").localeCompare(String(b.created_at||"")));
+}
+function categoryNames(){ return sortCategories(state.categories).map(x=>x.name); }
+function loadFallbackCategories(){
+  try{
+    const raw = store.get(CATEGORIES_FALLBACK_KEY);
+    if(raw != null){
+      const list = JSON.parse(raw);
+      if(Array.isArray(list)) return sortCategories(list.filter(x=>x && typeof x.name==="string"));
+    }
+  }catch(e){}
+  return defaultCategoryRows();
+}
+function saveFallbackCategories(){ store.set(CATEGORIES_FALLBACK_KEY, JSON.stringify(state.categories)); }
+/* 区分の読み込み（共有）。テーブル未作成時は localStorage＋初期3件で動き続ける */
+async function loadCategories(){
+  if(demoMode){
+    demoDB = demoDB || demoLoad();
+    state.categories = sortCategories(demoDB.categories || []);
+    state.categoriesUnavailable = false;
+    return;
+  }
+  try{
+    const {data,error} = await sb.from(TABLES.categories)
+      .select("id,name,sort_order,created_at,updated_at")
+      .order("sort_order",{ascending:true}).order("created_at",{ascending:true});
+    if(error) throw error;
+    state.categories = sortCategories(data || []);
+    state.categoriesUnavailable = false;
+  }catch(e){
+    if(isMissingTableError(e)){ state.categoriesUnavailable = true; state.categories = loadFallbackCategories(); }
+    else{ console.error("区分の読み込み失敗", e);
+      if(!state.categories.length) state.categories = loadFallbackCategories(); }
+  }
+}
 async function dbLoadAll(){
   if(demoMode){
     demoDB = demoLoad();
@@ -1003,6 +1056,7 @@ async function dbLoadAll(){
     state.ruleCategories = [...demoDB.ruleCategories]; state.recurring = [...demoDB.recurring];
     await loadTemplates();
     await loadStaffTodos();
+    await loadCategories();
     state.history = [...demoDB.history];
     state.snapshots = demoDB.snapshots.map(x=>({id:x.id,taken_on:x.taken_on,created_at:x.created_at}));
     state.snapshotsLoaded = true; state.snapshotsUnavailable = false;
@@ -1059,6 +1113,7 @@ async function dbLoadAll(){
   if(recs.data && recs.data.length) state.recurringUrlsUnavailable = !("urls" in recs.data[0]);
   await loadTemplates();
   await loadStaffTodos();
+  await loadCategories();
 }
 
 async function dbInsert(kind, row){
@@ -1738,7 +1793,24 @@ function renderRecurring(){
       <input id="newDestName" placeholder="新しい宛先（例：清掃・経理）">
       <button class="primaryBtn" id="addDestBtn">追加</button>
     </div>
-    <div class="fixedNote" style="margin-top:6px">宛先を削除しても、既にあるカードの宛先表示は残ります。</div>
+    <div class="fixedNote" style="margin-top:6px">宛先を削除しても、既にあるカードの宛先表示は残ります。</div>`;
+  html += `<h3>区分の管理</h3>
+    <div class="fixedNote">カード・定例の区分プルダウンの選択肢です。全スタッフで共有されます。
+    ≡ を掴んでドラッグすると並び替えできます。名前を変えたら「保存」を押してください。
+    区分を改名・削除しても、既にあるカード・定例の区分表示はそのまま残ります（新しい入力から反映されます）。</div>
+    <div style="height:8px"></div>`;
+  html += `<div class="destList" id="catList">` + sortCategories(state.categories).map(c=>`<div class="destRow" data-cat-row="${c.id}">
+      <span class="dragHandle" data-drag-cat="${c.id}" role="button" aria-label="${esc(c.name)}をドラッグして並び替え" title="ドラッグして並び替え">≡</span>
+      <input class="catNameInput" value="${esc(c.name)}" data-cat-input="${c.id}" aria-label="区分名">
+      <button type="button" class="saveCatBtn" data-save-cat="${c.id}">保存</button>
+      <button class="miniBtn danger" data-delete-cat-opt="${c.id}">削除</button>
+    </div>`).join("") + `</div>`;
+  if(!state.categories.length)
+    html += `<div class="empty">区分はまだありません。下から追加してください。</div>`;
+  html += `<div class="inlineForm">
+      <input id="newCatOptName" placeholder="新しい区分（例：接客・その他）">
+      <button class="primaryBtn" id="addCatOptBtn">追加</button>
+    </div>
   </div>`;
   return html;
 }
@@ -2151,6 +2223,153 @@ function clearDoneTodos(){
   render(); toast("完了したTODOを削除しました");
 }
 
+/* ============================================================
+   区分（カード・定例のプルダウン選択肢、全スタッフ共有）
+   改名・削除しても既存カード・定例の区分表示は変えない
+   ============================================================ */
+function syncDemoCategories(){
+  if(!demoMode) return;
+  demoDB.categories = [...state.categories]; demoSave(demoDB);
+}
+function addCategory(){
+  const name = $("newCatOptName").value.trim();
+  if(!name){ toast("区分名を入れてください"); return; }
+  if(categoryNames().includes(name)){ toast("同じ区分が既にあります"); return; }
+  const now = new Date().toISOString();
+  const row = {id:uid(), name,
+    sort_order: Math.max(0, ...state.categories.map(x=>x.sort_order||0)) + 1,
+    created_at:now, updated_at:now};
+  state.categories.push(row);
+  render(); toast("区分を追加しました");
+  beginMutation();
+  (state.categoriesUnavailable
+    ? Promise.resolve().then(()=>saveFallbackCategories())
+    : dbInsert("categories", row).then(saved=>{ replaceInState("categories", saved); syncDemoCategories(); }))
+    .then(()=>addHistory("区分", `区分「${name}」を追加しました`))
+    .catch(e=>{
+      console.error(e);
+      state.categories = state.categories.filter(x=>x.id!==row.id);
+      if(state.categoriesUnavailable) saveFallbackCategories(); else syncDemoCategories();
+      render(); toast("追加に失敗しました：" + (e.message||e));
+    })
+    .finally(endMutation);
+}
+function renameCategory(id){
+  const input = document.querySelector(`[data-cat-input="${id}"]`);
+  const name = input ? input.value.trim() : "";
+  const before = state.categories.find(x=>x.id===id);
+  if(!before) return;
+  if(!name){ toast("区分名を入れてください"); return; }
+  if(name===before.name){ toast("変更はありません"); return; }
+  if(state.categories.some(x=>x.id!==id && x.name===name)){ toast("同じ区分が既にあります"); return; }
+  const oldName = before.name;
+  before.name = name; before.updated_at = new Date().toISOString();
+  render(); toast("区分名を変更しました（既存カードの表示はそのままです）");
+  beginMutation();
+  (state.categoriesUnavailable
+    ? Promise.resolve().then(()=>saveFallbackCategories())
+    : dbUpdate("categories", id, {name}).then(r=>{
+        if(r.conflict) throw new Error("他の人が先に変更しました");
+        replaceInState("categories", r.row); syncDemoCategories();
+      }))
+    .then(()=>addHistory("区分", `区分「${oldName}」→「${name}」に変更しました`))
+    .catch(e=>{
+      console.error(e);
+      before.name = oldName;
+      if(state.categoriesUnavailable) saveFallbackCategories(); else syncDemoCategories();
+      render(); toast("変更に失敗しました：" + (e.message||e));
+    })
+    .finally(endMutation);
+}
+function deleteCategory(id){
+  const cat = state.categories.find(x=>x.id===id);
+  if(!cat) return;
+  const idx = state.categories.indexOf(cat);
+  state.categories = state.categories.filter(x=>x.id!==id);
+  render(); toast("区分を削除しました（既存カードの表示は残ります）");
+  beginMutation();
+  (state.categoriesUnavailable
+    ? Promise.resolve().then(()=>saveFallbackCategories())
+    : dbDelete("categories", id).then(()=>syncDemoCategories()))
+    .then(()=>addHistory("区分", `区分「${cat.name}」を削除しました`))
+    .catch(e=>{
+      console.error(e);
+      if(!state.categories.some(x=>x.id===id))
+        state.categories.splice(Math.min(idx, state.categories.length), 0, cat);
+      if(state.categoriesUnavailable) saveFallbackCategories(); else syncDemoCategories();
+      render(); toast("削除に失敗しました：" + (e.message||e));
+    })
+    .finally(endMutation);
+}
+async function saveCategoryOrder(changed){
+  if(state.categoriesUnavailable){ saveFallbackCategories(); return; }
+  if(demoMode){ syncDemoCategories(); return; }
+  const results = await Promise.all(changed.map(x=>
+    sb.from(TABLES.categories).update({sort_order:x.sort_order, updated_at:new Date().toISOString()}).eq("id", x.id)));
+  const err = results.find(r=>r.error);
+  if(err) throw err.error;
+}
+function reorderCategories(from, to){
+  if(from===to || from<0 || to<0) return false;
+  const prev = sortCategories(state.categories);
+  const list = [...prev];
+  const [moved] = list.splice(from,1);
+  list.splice(to,0,moved);
+  const changed = [];
+  list.forEach((x,i)=>{ if(x.sort_order !== i+1){ x.sort_order = i+1; changed.push(x); } });
+  state.categories = list;
+  render();
+  toast(`区分「${moved.name}」を移動しました`);
+  beginMutation();
+  saveCategoryOrder(changed)
+    .then(()=>addHistory("区分", `区分「${moved.name}」を${to+1}番目に移動しました`))
+    .catch(e=>{
+      console.error("区分の並び順の保存失敗", e);
+      prev.forEach((x,i)=>{ x.sort_order = i+1; });
+      state.categories = prev;
+      render();
+      toast("並び順の保存に失敗しました。元の順序に戻しました");
+    })
+    .finally(endMutation);
+  return true;
+}
+/* 区分プルダウンを現在の選択肢で作り直す。一覧に無い既存値はそのまま選べる形で残す */
+function fillCategorySelect(sel, selected){
+  if(!sel) return;
+  const names = categoryNames();
+  const extra = selected && !names.includes(selected) ? [selected] : [];
+  sel.innerHTML = `<option value="">（区分なし）</option>` +
+    [...names, ...extra].map(n=>
+      `<option value="${esc(n)}"${n===selected?" selected":""}>${esc(n)}${extra.includes(n)?"（一覧に無し）":""}</option>`).join("");
+  sel.value = selected || "";
+}
+/* 記入者プルダウン：スタッフ一覧から選ぶのが主。「その他」で自由入力も可 */
+const AUTHOR_FREE_VALUE = "__free__";
+function fillAuthorSelect(selected){
+  const sel = $("fAuthor");
+  if(!sel) return;
+  const names = staffNames();
+  const extra = selected && !names.includes(selected) ? [selected] : [];
+  sel.innerHTML = `<option value="">（選んでください）</option>` +
+    [...names, ...extra].map(n=>
+      `<option value="${esc(n)}"${n===selected?" selected":""}>${esc(n)}${extra.includes(n)?"（一覧に無し）":""}</option>`).join("") +
+    `<option value="${AUTHOR_FREE_VALUE}">その他（自由入力）</option>`;
+  sel.value = selected || "";
+  toggleAuthorFree();
+}
+function toggleAuthorFree(){
+  const sel = $("fAuthor"), free = $("fAuthorFree");
+  if(!sel || !free) return;
+  const isFree = sel.value === AUTHOR_FREE_VALUE;
+  free.style.display = isFree ? "block" : "none";
+  if(isFree) free.focus();
+}
+function authorValue(){
+  const sel = $("fAuthor");
+  if(!sel) return "";
+  return sel.value === AUTHOR_FREE_VALUE ? $("fAuthorFree").value.trim() : sel.value.trim();
+}
+
 function render(){
   document.querySelectorAll("#tabs .tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===state.tab));
   renderDestChips();
@@ -2447,6 +2666,20 @@ function bindMainEvents(){
   // 宛先（ドラッグ並び替え含む）
   bindListDrag(area, "#destList", "data-dest-row", "data-drag-dest", reorderDestinations);
   bindListDrag(area, "#staffListRows", "data-staff-row", "data-drag-staff", reorderStaff);
+  bindListDrag(area, "#catList", "data-cat-row", "data-drag-cat", reorderCategories);
+  const addCatOpt = $("addCatOptBtn");
+  if(addCatOpt) addCatOpt.onclick = addCategory;
+  const newCatOptName = $("newCatOptName");
+  if(newCatOptName) newCatOptName.addEventListener("keydown", e=>{ if(e.key==="Enter") addCategory(); });
+  area.querySelectorAll("[data-save-cat]").forEach(btn=>{
+    btn.onclick = ()=>renameCategory(btn.dataset.saveCat);
+  });
+  area.querySelectorAll("[data-cat-input]").forEach(input=>{
+    input.addEventListener("keydown", e=>{ if(e.key==="Enter") renameCategory(input.dataset.catInput); });
+  });
+  area.querySelectorAll("[data-delete-cat-opt]").forEach(btn=>{
+    btn.onclick = ()=>armDeleteButton(btn, ()=>deleteCategory(btn.dataset.deleteCatOpt), "もう一度押すと区分を削除します。既にあるカードの表示は残ります");
+  });
   const addDest = $("addDestBtn");
   if(addDest) addDest.onclick = ()=>{
     const name = $("newDestName").value.trim();
@@ -2740,8 +2973,6 @@ function refreshDestSelect(selected){
     `<option value="${esc(n)}"${n===selected?" selected":""}>${esc(n)}</option>`).join("");
   $("fRuleCategory").innerHTML = `<option value="">未分類</option>` + state.ruleCategories.map(c=>
     `<option value="${c.id}">${esc(c.name)}</option>`).join("");
-  const cats = [...new Set(state.cards.map(c=>c.category).filter(Boolean))];
-  $("categoryList").innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join("");
   toggleRuleCatField();
 }
 function toggleRuleCatField(){
@@ -2779,8 +3010,9 @@ function openCardModal(card, presetDest, presetDeadline, presetAssignee){
     : (presetDest==="ルール" ? "ルールを追加" : "引き継ぎを追加");
   $("fContent").value = card ? displayContent(card) : "";
   editingExtraUrls = setUrlRows("f", card);
-  $("fCategory").value = card ? (card.category||"") : "";
-  $("fAuthor").value = card ? (card.author||"") : (state.myName || store.get("handover-author") || "");
+  fillCategorySelect($("fCategory"), card ? (card.category||"") : "");
+  $("fAuthorFree").value = "";
+  fillAuthorSelect(card ? (card.author||"") : (state.myName || store.get("handover-author") || ""));
   $("fAssignee").value = card ? (card.assignee||"") : (presetAssignee || "");
   $("fDeadline").value = card ? (card.deadline||"") : (presetDeadline || "");
   setSeg("fPrioritySeg","p", card ? card.priority : "normal");
@@ -2838,12 +3070,12 @@ async function saveCard(){
   if(parsedUrls.error){ toast(parsedUrls.error);
     if(parsedUrls.badIndex>=0) $("fUrl"+(parsedUrls.badIndex+1)).focus(); return; }
   const destination = $("fDestination").value;
-  const author = $("fAuthor").value.trim();
+  const author = authorValue();
   if(author) store.set("handover-author", author);
   const isRule = destination==="ルール";
   const patch = {
     content, destination,
-    category: $("fCategory").value.trim(),
+    category: $("fCategory").value,
     author, assignee: $("fAssignee").value.trim(),
     deadline: $("fDeadline").value || null,
     priority: getSeg("fPrioritySeg","p") || "normal",
@@ -2979,7 +3211,7 @@ function openRecModal(rec, presetDate){
   $("recModalTitle").textContent = rec ? "定例を編集" : "定例を追加";
   $("rContent").value = rec ? displayContent(rec) : "";
   editingRecExtraUrls = setUrlRows("r", rec);
-  $("rCategory").value = rec ? (rec.category||"") : "";
+  fillCategorySelect($("rCategory"), rec ? (rec.category||"") : "");
   $("rAssignee").value = rec ? (rec.assignee||"") : "";
   setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : (presetDate ? "monthly" : "weekly"));
   $("rWeekday").value = rec && rec.weekday!=null ? String(rec.weekday)
@@ -3002,7 +3234,7 @@ async function saveRec(){
     if(parsedUrls.badIndex>=0) $("rUrl"+(parsedUrls.badIndex+1)).focus(); return; }
   const recurrence = getSeg("rRecurrenceSeg","r");
   const patch = {
-    content, category:$("rCategory").value.trim(), assignee:$("rAssignee").value.trim(),
+    content, category:$("rCategory").value, assignee:$("rAssignee").value.trim(),
     recurrence,
     weekday: recurrence==="weekly" ? Number($("rWeekday").value) : null,
     day_of_month: recurrence==="monthly" ? Math.min(31,Math.max(1,Number($("rDayOfMonth").value)||1)) : null,
@@ -3056,14 +3288,15 @@ function snapshotData(){
     cards: copy(state.cards), destinations: copy(state.destinations),
     ruleCategories: copy(state.ruleCategories), recurring: copy(state.recurring),
     templates: copy(state.templates),
-    staff: copy(state.staff)
+    staff: copy(state.staff),
+    categories: copy(state.categories)
   };
 }
 function isMissingTableError(e){
   const m = String((e && (e.code || e.message)) || "");
   return m.includes("42P01") || m.includes("PGRST205") ||
     m.includes("handover_snapshots") || m.includes("handover_templates") ||
-    m.includes("handover_staff");
+    m.includes("handover_staff") || m.includes("handover_categories");
 }
 async function loadSnapshotList(){
   if(snapshotsLoading) return;
@@ -3189,7 +3422,7 @@ async function restoreSnapshot(id){
   try{ sn = await fetchSnapshot(id); }
   catch(e){ toast("バックアップを取得できませんでした：" + (e.message||e)); return; }
   const d = sn.data || {};
-  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例${Array.isArray(d.templates)?"・定型文":""}${Array.isArray(d.staff)?"・スタッフ":""}は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
+  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例${Array.isArray(d.templates)?"・定型文":""}${Array.isArray(d.staff)?"・スタッフ":""}${Array.isArray(d.categories)?"・区分":""}は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
   try{
     await savePreRestoreSnapshot();
     if(demoMode){
@@ -3198,14 +3431,17 @@ async function restoreSnapshot(id){
       demoDB.ruleCategories = copy(d.ruleCategories); demoDB.recurring = copy(d.recurring);
       if(Array.isArray(d.templates)) demoDB.templates = copy(d.templates);
       if(Array.isArray(d.staff)) demoDB.staff = copy(d.staff);
+      if(Array.isArray(d.categories)) demoDB.categories = copy(d.categories);
       demoSave(demoDB);
     }else{
       // FKの都合でカード→定例→ルール項目→宛先の順に消し、逆順に入れる
       const restoreTemplates = Array.isArray(d.templates) && !state.templatesUnavailable;
       const restoreStaff = Array.isArray(d.staff) && !state.staffUnavailable;
+      const restoreCategories = Array.isArray(d.categories) && !state.categoriesUnavailable;
       const deleteTables = [TABLES.cards, TABLES.recurring, TABLES.ruleCategories, TABLES.destinations];
       if(restoreTemplates) deleteTables.push(TABLES.templates);
       if(restoreStaff) deleteTables.push(TABLES.staff);
+      if(restoreCategories) deleteTables.push(TABLES.categories);
       for(const t of deleteTables){
         const {error} = await sb.from(t).delete().neq("id","00000000-0000-0000-0000-000000000000");
         if(error) throw error;
@@ -3216,6 +3452,7 @@ async function restoreSnapshot(id){
       ];
       if(restoreTemplates) inserts.push([TABLES.templates, d.templates]);
       if(restoreStaff) inserts.push([TABLES.staff, d.staff]);
+      if(restoreCategories) inserts.push([TABLES.categories, d.categories]);
       for(const [t,rows] of inserts){
         if(rows && rows.length){
           // urls列が無い環境では、URLを内容末尾の【URL】記法に落として戻す
@@ -3422,6 +3659,7 @@ function bindStaticEvents(){
     if(Math.abs(dx)>44) viewerStep(dx<0 ? 1 : -1);
   }, {passive:true});
   $("fDestination").addEventListener("change", toggleRuleCatField);
+  $("fAuthor").addEventListener("change", toggleAuthorFree);
   $("fPrioritySeg").querySelectorAll("button").forEach(b=>{
     b.onclick = ()=>setSeg("fPrioritySeg","p",b.dataset.p);
   });

@@ -487,3 +487,55 @@ begin
   end loop;
 end;
 $$;
+
+-- ============================================================
+-- v2.7 追加分（2026-12-27）
+-- 区分（カード・定例のプルダウン選択肢）を全スタッフ共有で保存
+-- （追加・名前変更・削除・並び替え）。
+-- 既存カード・定例の category 文字列には触れません
+-- （改名・削除しても既存表示はそのまま残ります）。
+-- ============================================================
+create table if not exists public.handover_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 初期3件（テーブルが空のときだけ投入。全部削除した後は再投入されません）
+insert into public.handover_categories (name, sort_order)
+select v.name, v.sort_order
+from (values
+  ('予約', 1),
+  ('設備', 2),
+  ('清掃', 3)
+) as v(name, sort_order)
+where not exists (select 1 from public.handover_categories)
+on conflict (name) do nothing;
+
+alter table public.handover_categories enable row level security;
+
+drop policy if exists "authenticated all" on public.handover_categories;
+create policy "authenticated all" on public.handover_categories
+  for all to authenticated using (true) with check (true);
+
+grant select, insert, update, delete on public.handover_categories to authenticated;
+
+-- リアルタイム反映：区分も publication に追加（既に追加済みなら飛ばす）
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['handover_categories'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+exception when others then
+  raise notice 'realtime publication への区分追加をスキップしました: %', sqlerrm;
+end $$;
