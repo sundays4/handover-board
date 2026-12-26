@@ -7,7 +7,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#f5f5f7">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://yhzxzxsfftbonfdqiask.supabase.co" crossorigin>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <style>
 :root{
   --bg:#f5f5f7; --card:#ffffff; --ink:#1d1d1f; --muted:#6e6e73; --line:rgba(0,0,0,.08);
@@ -20,10 +22,8 @@ html,body{margin:0;padding:0}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
   color:var(--ink); min-height:100dvh; font-size:15px; line-height:1.5; letter-spacing:-.01em;
-  background:linear-gradient(160deg,#f5f5f7,#eef0f3 45%,#f7f7f9 70%,#eceef1);
-  background-size:200% 200%; animation:bgmove 90s ease-in-out infinite alternate;
+  background:linear-gradient(160deg,#f5f5f7,#eef0f3 55%,#f7f7f9);
 }
-@keyframes bgmove{from{background-position:0% 30%}to{background-position:100% 70%}}
 @media (prefers-reduced-motion:reduce){body{animation:none}*{transition:none!important;animation:none!important}}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;
   transition:transform .18s var(--spring),background-color .18s,opacity .18s}
@@ -31,7 +31,7 @@ button:active{transform:scale(.96)}
 input,select,textarea{font:inherit;color:var(--ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #loginView{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
-.loginCard{background:rgba(255,255,255,.78);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+.loginCard{background:#fff;
   border:1px solid rgba(255,255,255,.7);border-radius:26px;box-shadow:0 12px 44px rgba(0,0,0,.10);
   padding:38px 32px;width:min(400px,100%);text-align:center;animation:rise .5s var(--spring)}
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
@@ -59,12 +59,12 @@ header .spacer{flex:1}
 #searchBox{flex:1;min-width:140px;max-width:340px;padding:9px 14px;border:1px solid transparent;
   border-radius:980px;background:rgba(120,120,128,.12);font-size:15px}
 #searchBox:focus{background:#fff;border-color:var(--line);outline:none;box-shadow:0 0 0 4px rgba(0,113,227,.18)}
-nav.tabs{display:flex;gap:2px;margin:12px 0 10px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12);
+nav.tabs{display:flex;gap:2px;margin:12px 0 10px;padding:6px 8px;border-radius:980px;background:rgba(120,120,128,.12);
   overflow-x:auto;scrollbar-width:none;width:fit-content;max-width:100%}
 nav.tabs::-webkit-scrollbar{display:none}
-.tab{position:relative;padding:7px 16px;border-radius:980px;font-weight:600;color:var(--muted);white-space:nowrap;font-size:14px}
+.tab{position:relative;padding:7px 18px;border-radius:980px;font-weight:600;color:var(--muted);white-space:nowrap;font-size:14px}
 .tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
-.badge{position:absolute;top:-4px;right:-2px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
+.badge{position:absolute;top:1px;right:1px;z-index:2;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
   background:var(--red);color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center}
 .badge.show{display:inline-flex}
 #destChips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
@@ -76,8 +76,8 @@ nav.tabs::-webkit-scrollbar{display:none}
 #colSwitch button{flex:1;padding:8px 4px;border-radius:980px;font-weight:600;color:var(--muted);font-size:14px}
 #colSwitch button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
-.column{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.65);border-radius:var(--radius);padding:12px;min-height:180px;
+.column{background:#eceef1;
+  border:1px solid var(--line);border-radius:var(--radius);padding:12px;min-height:180px;
   transition:background-color .2s,transform .25s var(--spring)}
 .column.dragover{background:rgba(0,113,227,.10);transform:scale(1.01)}
 .column h2{font-size:15px;font-weight:700;margin:2px 4px 10px;display:flex;align-items:center;gap:7px}
@@ -104,8 +104,8 @@ nav.tabs::-webkit-scrollbar{display:none}
 .moveRow button{flex:1;min-width:70px;padding:7px 4px;border-radius:980px;background:rgba(0,113,227,.08);
   font-size:12.5px;font-weight:600;color:var(--accent)}
 .moveRow button.doneBtn{background:var(--accent);color:#fff}
-.panel{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.65);border-radius:var(--radius);padding:16px;animation:rise .35s var(--spring)}
+.panel{background:#fff;
+  border:1px solid var(--line);border-radius:var(--radius);padding:16px;animation:rise .35s var(--spring)}
 .panel h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:2px 0 12px}
 .panel h3{font-size:15px;font-weight:700;margin:18px 0 8px}
 .listGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
@@ -133,7 +133,7 @@ nav.tabs::-webkit-scrollbar{display:none}
   width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;line-height:1;
   box-shadow:0 8px 24px rgba(0,113,227,.35);display:none;align-items:center;justify-content:center}
 #addBtn:active{transform:scale(.92)}
-.modalBack{position:fixed;inset:0;background:rgba(0,0,0,.32);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+.modalBack{position:fixed;inset:0;background:rgba(0,0,0,.32);
   display:none;align-items:flex-end;justify-content:center;z-index:60;opacity:0;transition:opacity .28s}
 .modalBack.show{display:flex;opacity:1}
 .modal{background:#fff;width:min(560px,100%);max-height:92dvh;overflow-y:auto;border-radius:26px 26px 0 0;padding:22px;
@@ -163,7 +163,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 .cancelBtn{padding:13px 18px;border-radius:980px;background:rgba(120,120,128,.12);font-weight:600;color:var(--ink)}
 .deleteBtn{padding:13px 16px;border-radius:980px;background:rgba(215,0,21,.08);font-weight:600;color:var(--red)}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px) scale(.97);
-  background:rgba(29,29,31,.92);backdrop-filter:blur(12px);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
+  background:rgba(29,29,31,.94);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
   opacity:0;pointer-events:none;transition:all .3s var(--spring);z-index:90;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
 #photoViewer{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
@@ -200,6 +200,14 @@ nav.tabs::-webkit-scrollbar{display:none}
   border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
 .aiRule input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent)}
 .aiRule .src{font-size:11.5px;color:var(--muted)}
+.tag.assigneeTag{background:var(--red);color:#fff}
+.tag.assigneeTag.mine{background:var(--accent)}
+.calDue{display:inline-block;font-size:10px;font-weight:700;background:var(--red);color:#fff;
+  border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
+.calDue.doneOnly{background:rgba(120,120,128,.55)}
+#initError{display:none;max-width:480px;margin:18vh auto;padding:26px;background:#fff;border-radius:20px;
+  box-shadow:var(--shadow);text-align:center}
+#initError h2{margin:0 0 8px;font-size:19px}
 @media (prefers-reduced-transparency:reduce){
   header,.loginCard,.column,.panel{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
@@ -237,13 +245,14 @@ nav.tabs::-webkit-scrollbar{display:none}
     <h1>引継ボード</h1>
     <input id="searchBox" type="search" placeholder="検索（カード・完了・ルール）">
     <div class="spacer"></div>
+    <button class="textBtn" id="myNameBtn" title="自分の名前を設定すると、自分が担当の件数がバッジに出ます">担当：未設定</button>
     <button class="iconBtn" id="bgmBtn" title="鳥のさえずりBGM" aria-label="BGM">♪</button>
     <button class="iconBtn" id="reloadBtn" title="再読み込み" aria-label="再読み込み">⟳</button>
     <button class="textBtn" id="logoutBtn">ログアウト</button>
   </header>
 
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="board">ボード</button>
+    <button class="tab active" data-tab="board">ボード<span class="badge" id="assignBadge"></span></button>
     <button class="tab" data-tab="done">完了</button>
     <button class="tab" data-tab="rules">ルール</button>
     <button class="tab" data-tab="recurring">月間表</button>
@@ -252,7 +261,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.1（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.2（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -331,6 +340,8 @@ nav.tabs::-webkit-scrollbar{display:none}
   </div>
 </div>
 
+<div id="initError"><h2>読み込みに失敗しました</h2><p id="initErrorMsg"></p>
+  <button class="primaryBtn" onclick="location.reload()">再試行</button></div>
 <div id="photoViewer"><img id="photoViewerImg" alt="写真"></div>
 <div id="toast"></div>
 <script>
@@ -364,7 +375,7 @@ let editingCard = null;
 let aiPreview = null;        // AI整理の提案（承認前）
 let calCursor = null;        // カレンダー表示月 {y,m}
 let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
-const photoUrlCache = {};    // Storageパス -> 署名URL      // 編集中カード（新規は null）
+const photoUrlCache = {};    // Storageパス -> {url, at}（50分で再取得）      // 編集中カード（新規は null）
 let editingPhotos = [];      // 編集中の写真 data URL 配列
 let editingRec = null;
 
@@ -375,15 +386,20 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
     const r = Math.random()*16|0; return (c==="x"?r:(r&0x3|0x8)).toString(16);
   }));
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+let myName = store.get("handover-myname") || "";
+const DATE_FMT = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"});
+const DATETIME_FMT = new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
 function todayJST(){
-  // 端末のタイムゾーンに依らず日本時間の今日を返す
-  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  return parts; // YYYY-MM-DD
+  return DATE_FMT.format(new Date()); // YYYY-MM-DD（日本時間）
 }
 function weekdayOf(dateStr){ return new Date(dateStr+"T00:00:00+09:00").getDay(); }
 function fmtDateTime(iso){
   const d = new Date(iso);
-  return new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(d);
+  return DATETIME_FMT.format(d);
 }
 let toastTimer = null;
 function toast(msg){
@@ -411,14 +427,14 @@ function demoSeed(){
 }
 function demoLoad(){
   try{
-    const raw = localStorage.getItem(DEMO_KEY);
+    const raw = store.get(DEMO_KEY);
     if(raw) return JSON.parse(raw);
   }catch(e){}
   const seed = demoSeed();
-  localStorage.setItem(DEMO_KEY, JSON.stringify(seed));
+  store.set(DEMO_KEY, JSON.stringify(seed));
   return seed;
 }
-function demoSave(db){ localStorage.setItem(DEMO_KEY, JSON.stringify(db)); }
+function demoSave(db){ store.set(DEMO_KEY, JSON.stringify(db)); }
 let demoDB = null;
 
 const TABLES = {
@@ -430,13 +446,14 @@ const TABLES = {
 async function dbLoadAll(){
   if(demoMode){
     demoDB = demoLoad();
-    state.cards = demoDB.cards; state.destinations = demoDB.destinations;
-    state.ruleCategories = demoDB.ruleCategories; state.recurring = demoDB.recurring;
-    state.history = demoDB.history;
+    // 配列をコピーする（同じ参照だと追加時に二重に入る）
+    state.cards = [...demoDB.cards]; state.destinations = [...demoDB.destinations];
+    state.ruleCategories = [...demoDB.ruleCategories]; state.recurring = [...demoDB.recurring];
+    state.history = [...demoDB.history];
     return;
   }
   const [cards,dests,cats,recs,hist] = await Promise.all([
-    sb.from(TABLES.cards).select("*").order("created_at",{ascending:false}),
+    sb.from(TABLES.cards).select("id,category,destination,content,priority,author,assignee,deadline,status,photos,rule_category_id,recurring_id,generated_on,version,created_at,updated_at").order("created_at",{ascending:false}),
     sb.from(TABLES.destinations).select("*").order("sort_order",{ascending:true}),
     sb.from(TABLES.ruleCategories).select("*").order("created_at",{ascending:true}),
     sb.from(TABLES.recurring).select("*").order("created_at",{ascending:true}),
@@ -491,7 +508,10 @@ function replaceInState(kind, row){
   const arr = state[kind]; const i = arr.findIndex(x=>x.id===row.id);
   if(i>=0) arr[i]=row; else arr.unshift(row);
 }
+let reloadRunning = false, reloadQueued = false;
 async function reloadAll(silent){
+  if(reloadRunning){ reloadQueued = true; return; }
+  reloadRunning = true;
   try{
     await dbLoadAll();
     await generateRecurringCards();
@@ -501,6 +521,9 @@ async function reloadAll(silent){
   }catch(e){
     console.error(e);
     toast("読み込みに失敗しました：" + (e.message||e));
+  }finally{
+    reloadRunning = false;
+    if(reloadQueued){ reloadQueued = false; reloadAll(true); }
   }
 }
 
@@ -562,24 +585,26 @@ function deadlineTag(c){
 function isDataPhoto(p){ return typeof p==="string" && p.startsWith("data:"); }
 function photoSrc(p){
   if(isDataPhoto(p)) return p;
-  return photoUrlCache[p] || "";
+  const e = photoUrlCache[p];
+  return e ? e.url : "";
 }
 async function resolvePhotoUrls(){
   if(demoMode || !sb) return;
-  const paths = [...new Set(state.cards.flatMap(c=>c.photos||[]).filter(p=>!isDataPhoto(p) && !photoUrlCache[p]))];
+  const fresh = p => photoUrlCache[p] && (Date.now()-photoUrlCache[p].at < 50*60*1000);
+  const paths = [...new Set(state.cards.flatMap(c=>c.photos||[]).filter(p=>!isDataPhoto(p) && !fresh(p)))];
   if(!paths.length) return;
   try{
     const {data,error} = await sb.storage.from("handover-photos").createSignedUrls(paths, 3600);
     if(error) throw error;
     let got = false;
     for(const item of data||[]){
-      if(item && item.signedUrl && item.path){ photoUrlCache[item.path] = item.signedUrl; got = true; }
+      if(item && item.signedUrl && item.path){ photoUrlCache[item.path] = {url:item.signedUrl, at:Date.now()}; got = true; }
     }
     if(got) render();
   }catch(e){ console.error("写真URL取得失敗", e); }
 }
 function cardHTML(c, opts={}){
-  const photos = (c.photos||[]).map(p=>`<img src="${esc(photoSrc(p))}" alt="写真">`).join("");
+  const photos = (c.photos||[]).map(p=>photoSrc(p)).filter(Boolean).map(src=>`<img src="${esc(src)}" alt="写真">`).join("");
   const who = [
     c.author ? `記入：${esc(c.author)}` : "",
     c.assignee ? `担当：${esc(c.assignee)}` : "",
@@ -601,6 +626,7 @@ function cardHTML(c, opts={}){
       ${c.category?`<span class="tag">${esc(c.category)}</span>`:""}
       ${c.priority==="urgent"?`<span class="tag urgentTag">緊急</span>`:""}
       ${c.recurring_id?`<span class="tag recurring">定例</span>`:""}
+      ${c.assignee && c.status!=="done" && c.status!=="rule" ? `<span class="tag assigneeTag${myName && c.assignee===myName ? " mine":""}">担当：${esc(c.assignee)}</span>` : ""}
       ${deadlineTag(c)}
     </div>
     <div class="content">${esc(c.content)}</div>
@@ -787,14 +813,18 @@ function renderCalendar(){
     else if(cd>daysInMonth){ other=true; cd=cd-daysInMonth; cm=m+1; if(cm>12){cm=1;cy++;} }
     const dateStr = `${cy}-${pad(cm)}-${pad(cd)}`;
     const items = state.recurring.filter(r=>recurringOnDate(r,dateStr));
+    const due = state.cards.filter(c=>c.deadline===dateStr && c.status!=="rule");
+    const dueOpen = due.filter(c=>c.status!=="done").length;
     cells += `<button type="button" class="calDay${other?" other":""}${dateStr===today?" today":""}${dateStr===calSelected?" selected":""}" data-cal-day="${dateStr}">
-      <span class="dnum">${cd}</span>
+      <span class="dnum">${cd}</span>${due.length?`<span class="calDue${dueOpen?"":" doneOnly"}" title="この日期限の引継ぎ">引継${due.length}</span>`:""}
       ${items.slice(0,2).map(r=>`<span class="calItem${r.priority==="urgent"?" urgent":""}">${esc(r.content)}</span>`).join("")}
       ${items.length>2?`<span class="calMore">ほか${items.length-2}件</span>`:""}
     </button>`;
     if(i>=startDow+daysInMonth-1 && (i+1)%7===0) break;
   }
   const selItems = state.recurring.filter(r=>recurringOnDate(r,calSelected));
+  const selCards = state.cards.filter(c=>c.deadline===calSelected && c.status!=="rule")
+    .sort((a,b)=>(a.status==="done")-(b.status==="done"));
   const selLabel = `${Number(calSelected.slice(5,7))}月${Number(calSelected.slice(8,10))}日（${WEEKDAYS[weekdayOf(calSelected)]}）`;
   return `<div class="calHead">
       <span class="calTitle">${y}年${m}月</span>
@@ -815,6 +845,10 @@ function renderCalendar(){
         </div><button class="miniBtn" data-edit-rec="${r.id}">編集</button></div>`).join("")
         : `<div class="empty">この日の定例はありません</div>`}
       <div class="inlineForm"><button class="primaryBtn" data-add-rec-on="${calSelected}">＋ この日に定例を追加</button></div>
+      <h3 style="margin-top:16px">${selLabel}が期限の引継ぎ（${selCards.length}件）</h3>
+      ${selCards.length ? selCards.map(c=>cardHTML(c)).join("")
+        : `<div class="empty">この日が期限の引継ぎはありません</div>`}
+      <div class="inlineForm"><button class="primaryBtn" data-add-card-on="${calSelected}">＋ この日の引継ぎを追加</button></div>
     </div>`;
 }
 function renderRecurring(){
@@ -870,8 +904,20 @@ function renderSearch(){
   return `<div class="panel"><h2>「${esc(state.search)}」の検索結果</h2>
     ${body || `<div class="empty">見つかりませんでした</div>`}</div>`;
 }
+function updateAssignBadge(){
+  const open = state.cards.filter(c=>c.assignee && ["new","todo","doing"].includes(c.status));
+  const n = myName ? open.filter(c=>c.assignee===myName).length : open.length;
+  const b = $("assignBadge");
+  if(b){
+    b.textContent = n > 99 ? "99+" : String(n);
+    b.classList.toggle("show", n>0);
+    b.title = myName ? `あなた（${myName}）が担当の未完了` : "担当が振られた未完了（「担当：未設定」で自分の名前を設定できます）";
+  }
+  const btn = $("myNameBtn");
+  if(btn) btn.textContent = myName ? `担当：${myName}` : "担当：未設定";
+}
 function updateHistoryBadge(){
-  const seen = localStorage.getItem("handover-history-seen") || "";
+  const seen = store.get("handover-history-seen") || "";
   const unread = state.history.filter(h=>h.created_at > seen).length;
   const b = $("historyBadge");
   b.textContent = unread > 99 ? "99+" : String(unread);
@@ -888,9 +934,10 @@ function render(){
   else if(state.tab==="recurring") area.innerHTML = renderRecurring();
   else if(state.tab==="history"){
     area.innerHTML = renderHistory();
-    if(state.history.length) localStorage.setItem("handover-history-seen", state.history[0].created_at);
+    if(state.history.length) store.set("handover-history-seen", state.history[0].created_at);
   }
   updateHistoryBadge();
+  updateAssignBadge();
   bindMainEvents();
 }
 
@@ -1066,6 +1113,9 @@ function bindMainEvents(){
   area.querySelectorAll("[data-add-rec-on]").forEach(btn=>{
     btn.onclick = ()=>openRecModal(null, btn.dataset.addRecOn);
   });
+  area.querySelectorAll("[data-add-card-on]").forEach(btn=>{
+    btn.onclick = ()=>openCardModal(null, null, btn.dataset.addCardOn);
+  });
   const aiBtn = $("aiSummarizeBtn");
   if(aiBtn) aiBtn.onclick = runAiSummarize;
   const aiApply = $("aiApplyBtn");
@@ -1118,6 +1168,38 @@ function bindMainEvents(){
   });
 }
 
+/* ---------- 入力中モーダルの誤閉じ防止 ---------- */
+const formSnapshots = {};
+function formState(backId){
+  const back = $(backId);
+  const vals = [...back.querySelectorAll("input,select,textarea")]
+    .filter(el=>el.type!=="file").map(el=>el.id+"="+el.value);
+  const segs = [...back.querySelectorAll(".seg button.active")].map(b=>b.parentElement.id+"="+b.textContent);
+  const photos = backId==="cardModalBack" ? editingPhotos.map(p=>p.length+":"+p.slice(0,40)) : [];
+  return JSON.stringify({vals,segs,photos});
+}
+function snapshotForm(backId){ formSnapshots[backId] = formState(backId); }
+function formDirty(backId){
+  return formSnapshots[backId] != null && formSnapshots[backId] !== formState(backId);
+}
+function closeModalById(backId){
+  if(backId==="cardModalBack") closeCardModal();
+  else if(backId==="recModalBack") closeRecModal();
+  else $(backId).classList.remove("show");
+  delete formSnapshots[backId];
+}
+/* 枠外クリック: 入力変更があれば閉じない */
+function backdropClose(backId){
+  if(formDirty(backId)){ toast("入力中のため閉じません。保存するか、キャンセルを押してください"); return; }
+  closeModalById(backId);
+}
+/* キャンセル/Escape/シート下引き: 変更があれば確認 */
+function requestCloseModal(backId){
+  if(formDirty(backId) && !confirm("入力中の内容があります。閉じると消えます。閉じますか？")) return false;
+  closeModalById(backId);
+  return true;
+}
+
 /* ---------- カードフォーム ---------- */
 function setSeg(segId, attr, value){
   $(segId).querySelectorAll("button").forEach(b=>b.classList.toggle("active", b.dataset[attr]===value));
@@ -1140,8 +1222,10 @@ function toggleRuleCatField(){
 }
 function renderPhotoEdit(){
   const box = $("photoEdit");
-  box.innerHTML = editingPhotos.map((p,i)=>
-    `<span class="ph"><img src="${esc(photoSrc(p))}" alt="写真"><button type="button" class="delPh" data-del-ph="${i}" aria-label="写真を外す">×</button></span>`).join("")
+  box.innerHTML = editingPhotos.map((p,i)=>{
+    const src = photoSrc(p);
+    return `<span class="ph">${src?`<img src="${esc(src)}" alt="写真">`:`<span class="addPhotoBtn" style="display:flex;align-items:center;justify-content:center">写真</span>`}<button type="button" class="delPh" data-del-ph="${i}" aria-label="写真を外す">×</button></span>`;
+  }).join("")
     + (editingPhotos.length<3 ? `<button type="button" class="addPhotoBtn" id="addPhotoBtn">＋ 写真<br>（${editingPhotos.length}/3）</button>` : "");
   box.querySelectorAll("[data-del-ph]").forEach(b=>{
     b.onclick = ()=>{ editingPhotos.splice(Number(b.dataset.delPh),1); renderPhotoEdit(); };
@@ -1149,7 +1233,7 @@ function renderPhotoEdit(){
   const add = $("addPhotoBtn");
   if(add) add.onclick = ()=>$("photoInput").click();
 }
-function openCardModal(card, presetDest){
+function openCardModal(card, presetDest, presetDeadline){
   editingCard = card || null;
   editingPhotos = card ? [...(card.photos||[])] : [];
   $("cardModalTitle").textContent = card
@@ -1157,15 +1241,16 @@ function openCardModal(card, presetDest){
     : (presetDest==="ルール" ? "ルールを追加" : "引き継ぎを追加");
   $("fContent").value = card ? card.content : "";
   $("fCategory").value = card ? (card.category||"") : "";
-  $("fAuthor").value = card ? (card.author||"") : (localStorage.getItem("handover-author")||"");
+  $("fAuthor").value = card ? (card.author||"") : (store.get("handover-author")||"");
   $("fAssignee").value = card ? (card.assignee||"") : "";
-  $("fDeadline").value = card ? (card.deadline||"") : "";
+  $("fDeadline").value = card ? (card.deadline||"") : (presetDeadline || "");
   setSeg("fPrioritySeg","p", card ? card.priority : "normal");
   refreshDestSelect(card ? card.destination : (presetDest || "全員"));
   if(card && card.rule_category_id) $("fRuleCategory").value = card.rule_category_id;
   $("cardDeleteBtn").style.display = card ? "block" : "none";
   renderPhotoEdit();
   $("cardModalBack").classList.add("show");
+  snapshotForm("cardModalBack");
   setTimeout(()=>$("fContent").focus(), 60);
 }
 function closeCardModal(){ $("cardModalBack").classList.remove("show"); editingCard=null; }
@@ -1178,7 +1263,7 @@ function dataUrlToBlob(dataUrl){
   return new Blob([arr], {type:mime});
 }
 async function uploadPhotosToStorage(photos){
-  // 新規の data URL は Storage へ。失敗時は data URL のまま保存して作業を止めない
+  // 新規の data URL は Storage へ。失敗したら保存を止めて知らせる（重いdata URLをDBに入れない）
   if(demoMode || !sb) return photos;
   const out = [];
   for(const ph of photos){
@@ -1190,8 +1275,10 @@ async function uploadPhotosToStorage(photos){
       if(error) throw error;
       out.push(path);
     }catch(e){
-      console.error("写真アップロード失敗（data URLで保存）", e);
-      out.push(ph);
+      console.error("写真アップロード失敗", e);
+      // 先に上げた分を掃除してから失敗を伝える
+      removeStoragePhotos(out.filter(p=>!isDataPhoto(p)));
+      throw new Error("写真のアップロードに失敗しました。通信を確認して、もう一度保存してください");
     }
   }
   return out;
@@ -1208,7 +1295,7 @@ async function saveCard(){
   if(!content){ toast("内容を入れてください"); $("fContent").focus(); return; }
   const destination = $("fDestination").value;
   const author = $("fAuthor").value.trim();
-  if(author) localStorage.setItem("handover-author", author);
+  if(author) store.set("handover-author", author);
   const isRule = destination==="ルール";
   const patch = {
     content, destination,
@@ -1317,6 +1404,7 @@ function openRecModal(rec, presetDate){
   $("recDeleteBtn").style.display = rec ? "block" : "none";
   toggleRecFields();
   $("recModalBack").classList.add("show");
+  snapshotForm("recModalBack");
 }
 function closeRecModal(){ $("recModalBack").classList.remove("show"); editingRec=null; }
 async function saveRec(){
@@ -1369,7 +1457,7 @@ async function deleteRec(){
    自動再生制限のため最初のタップ/クリックで開始する。
    ============================================================ */
 let bgm = null;
-let bgmEnabled = localStorage.getItem("handover-bgm") !== "off"; // 初期ON
+let bgmEnabled = store.get("handover-bgm") !== "off"; // 初期ON
 function updateBgmBtn(){
   const btn = $("bgmBtn");
   btn.classList.toggle("on", bgmEnabled);
@@ -1378,7 +1466,7 @@ function updateBgmBtn(){
 function startBGM(){
   if(bgm || !bgmEnabled) return;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if(ctx.state === "suspended") ctx.resume();
+  if(ctx.state === "suspended") ctx.resume().catch(()=>{});
   const master = ctx.createGain(); master.gain.value = 0;
   master.connect(ctx.destination);
   master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 2.0);
@@ -1393,10 +1481,18 @@ function startBGM(){
     [174.61,220.00,261.63,329.63],[196.00,246.94,293.66,392.00]
   ];
   let step=0, padOscs=[];
+  function later(fn, ms){
+    const id = setTimeout(()=>{ if(bgm) bgm.timers = bgm.timers.filter(x=>x!==id); fn(); }, ms);
+    bgm.timers.push(id);
+    return id;
+  }
   function playChord(){
     if(!bgm) return;
     const t = ctx.currentTime;
-    padOscs.forEach(o=>{ try{ o.g.gain.linearRampToValueAtTime(0,t+4); o.osc.stop(t+4.2);}catch(e){} });
+    padOscs.forEach(o=>{ try{
+      o.g.gain.linearRampToValueAtTime(0,t+4); o.osc.stop(t+4.2);
+      o.osc.onended = ()=>{ try{ o.osc.disconnect(); o.g.disconnect(); }catch(e){} };
+    }catch(e){} });
     padOscs = chords[step%chords.length].map(freq=>{
       const osc=ctx.createOscillator(); osc.type="sine"; osc.frequency.value=freq;
       const g=ctx.createGain(); g.gain.value=0;
@@ -1405,7 +1501,7 @@ function startBGM(){
       return {osc,g};
     });
     step++;
-    bgm.timers.push(setTimeout(playChord, 9000));
+    later(playChord, 9000);
   }
   playChord();
 
@@ -1425,7 +1521,11 @@ function startBGM(){
   wind.start(); lfo.start();
 
   // --- 鳥のさえずり ---
+  let activeVoices = 0;
+  const MAX_VOICES = 8;
   function chirp(t0, baseFreq, pan){
+    if(activeVoices >= MAX_VOICES) return;
+    activeVoices++;
     // 1音: 上がって下がる周波数スイープ＋倍音、短い包絡
     const dur = 0.09 + Math.random()*0.09;
     const osc = ctx.createOscillator(); osc.type="sine";
@@ -1451,8 +1551,11 @@ function startBGM(){
     out.connect(master);
     osc.start(t0); osc.stop(t0+dur+0.02);
     harm.start(t0); harm.stop(t0+dur+0.02);
+    osc.onended = ()=>{ activeVoices = Math.max(0, activeVoices-1);
+      try{ osc.disconnect(); harm.disconnect(); g.disconnect(); hg.disconnect(); out.disconnect(); }catch(e){} };
   }
-  function phrase(){
+  function singOnce(){
+    // 1フレーズだけ鳴らす（次回予約はしない＝連鎖を作らない）
     if(!bgm) return;
     const base = 2600 + Math.random()*1500;          // 鳥ごとに音程が違う
     const pan = Math.random()*1.4 - 0.7;             // 左右の位置
@@ -1463,11 +1566,16 @@ function startBGM(){
       t += 0.13 + Math.random()*0.16;
       if(Math.random()<0.25) t += 0.22;              // たまに間を空ける
     }
-    // 次のさえずりまで 1.2〜5.5秒（たまに遠くの鳥が重なる）
-    bgm.timers.push(setTimeout(phrase, 1200 + Math.random()*4300));
-    if(Math.random()<0.3) bgm.timers.push(setTimeout(phrase, 400 + Math.random()*900));
   }
-  bgm.timers.push(setTimeout(phrase, 600));
+  function phrase(){
+    if(!bgm) return;
+    singOnce();
+    // たまに遠くの鳥が重なる（1回だけ。ここから新しい連鎖は作らない）
+    if(Math.random()<0.3) later(singOnce, 400 + Math.random()*900);
+    // 次のさえずりまで 1.2〜5.5秒（連鎖はこの1本だけ）
+    later(phrase, 1200 + Math.random()*4300);
+  }
+  later(phrase, 600);
   updateBgmBtn();
 }
 function stopBGM(){
@@ -1479,7 +1587,7 @@ function stopBGM(){
 }
 function toggleBGM(){
   bgmEnabled = !bgmEnabled;
-  localStorage.setItem("handover-bgm", bgmEnabled ? "on" : "off");
+  store.set("handover-bgm", bgmEnabled ? "on" : "off");
   if(bgmEnabled) startBGM(); else stopBGM();
   updateBgmBtn();
 }
@@ -1498,12 +1606,12 @@ function scheduleRealtimeReload(){
     const typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id!=="searchBox";
     if(modalOpen || typing){ scheduleRealtimeReload(); return; } // 入力中は邪魔しない
     if($("appView").style.display==="block") reloadAll(true);
-  }, 450);
+  }, 800);
 }
 function startRealtime(){
   if(demoMode || !sb || realtimeChannel) return;
   realtimeChannel = sb.channel("handover-board");
-  for(const table of Object.values(TABLES)){
+  for(const table of Object.values(TABLES).filter(t=>t!==TABLES.history)){
     realtimeChannel.on("postgres_changes", {event:"*", schema:"public", table},
       ()=>scheduleRealtimeReload());
   }
@@ -1583,19 +1691,27 @@ function bindStaticEvents(){
     onPhotoFiles([...e.target.files]); e.target.value = "";
   });
   $("cardSaveBtn").onclick = saveCard;
-  $("cardCancelBtn").onclick = closeCardModal;
+  $("cardCancelBtn").onclick = ()=>requestCloseModal("cardModalBack");
   $("cardDeleteBtn").onclick = deleteCard;
   $("recSaveBtn").onclick = saveRec;
-  $("recCancelBtn").onclick = closeRecModal;
+  $("recCancelBtn").onclick = ()=>requestCloseModal("recModalBack");
   $("recDeleteBtn").onclick = deleteRec;
   for(const id of ["cardModalBack","recModalBack"]){
-    $(id).addEventListener("click", e=>{ if(e.target===$(id)) $(id).classList.remove("show"); });
+    $(id).addEventListener("click", e=>{ if(e.target===$(id)) backdropClose(id); });
   }
+  $("myNameBtn").onclick = ()=>{
+    const name = prompt("自分の名前を入れてください（担当バッジに使います。空にすると全員の担当件数になります）", myName);
+    if(name===null) return;
+    myName = name.trim();
+    store.set("handover-myname", myName);
+    updateAssignBadge(); render();
+    toast(myName ? `担当バッジは「${myName}」の件数になります` : "担当バッジは全員の担当件数になります");
+  };
   $("photoViewer").onclick = ()=>$("photoViewer").classList.remove("show");
   document.addEventListener("keydown", e=>{
     if(e.key==="Escape"){
-      $("cardModalBack").classList.remove("show");
-      $("recModalBack").classList.remove("show");
+      if($("cardModalBack").classList.contains("show")) requestCloseModal("cardModalBack");
+      else if($("recModalBack").classList.contains("show")) requestCloseModal("recModalBack");
       $("photoViewer").classList.remove("show");
     }
   });
@@ -1626,9 +1742,8 @@ function bindStaticEvents(){
       const old = hist.find(h=>now-h.t>=60) || hist[0];
       const velocity = old && now>old.t ? (hist[hist.length-1].y-old.y)/((now-old.t)/1000) : 0;
       const projected = dy + (velocity/1000)*0.998/(1-0.998)*0.12;
-      if(projected>130){
+      if(projected>130 && requestCloseModal(modal.closest(".modalBack").id)){
         modal.style.transform="";
-        modal.closest(".modalBack").classList.remove("show");
       }else if(dy>0 && modal.animate && !reducedMotion()){
         modal.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(0)"}],
           {duration:380, easing:"cubic-bezier(.32,.72,0,1)"}).onfinish=()=>{ modal.style.transform=""; };
@@ -1647,14 +1762,25 @@ function bindStaticEvents(){
 }
 
 async function init(){
-  bindStaticEvents();
-  if(demoMode){ showLogin(); return; }
-  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY);
-  const {data} = await sb.auth.getSession();
-  if(data && data.session){ showApp(); await reloadAll(true); startRealtime(); }
-  else showLogin();
+  try{
+    bindStaticEvents();
+    updateAssignBadge();
+    if(demoMode){ showLogin(); return; }
+    if(!window.supabase) throw new Error("通信ライブラリを読み込めませんでした。電波の良い場所で再試行してください。");
+    sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY);
+    const {data,error} = await sb.auth.getSession();
+    if(error) throw error;
+    if(data && data.session){ showApp(); await reloadAll(true); startRealtime(); }
+    else showLogin();
+  }catch(e){
+    console.error(e);
+    $("loginView").style.display = "none";
+    $("initErrorMsg").textContent = e.message || String(e);
+    $("initError").style.display = "block";
+  }
 }
-init();
+if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
 </script>
 </body>
 </html>
