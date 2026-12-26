@@ -55,10 +55,19 @@ header h1{font-size:28px;font-weight:700;margin:0;letter-spacing:-.02em;white-sp
 header .spacer{flex:1}
 .iconBtn{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.85);border:1px solid var(--line);
   display:inline-flex;align-items:center;justify-content:center;font-size:17px;box-shadow:var(--shadow)}
-.iconBtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-.iconBtn.waiting{color:var(--accent);border-color:rgba(0,113,227,.5);position:relative}
-.iconBtn.waiting::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#e8890c}
-.iconBtn.off{color:var(--muted);text-decoration:line-through}
+.myNameSelect{padding:8px 10px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
+  font-size:13px;font-weight:600;color:var(--ink);box-shadow:var(--shadow);max-width:150px}
+.tabLabelShort{display:none}
+.staffNameBtn{flex:1;text-align:left;font-weight:600;padding:4px 2px;min-width:0}
+.selfTag{background:var(--accent);color:#fff}
+.todoRow{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);
+  border-radius:14px;padding:9px 13px;margin-bottom:7px}
+.todoRow input[type=checkbox]{width:21px;height:21px;accent-color:var(--accent);flex:0 0 auto;cursor:pointer}
+.todoRow .todoText{flex:1;min-width:0;word-break:break-word}
+.todoRow.done .todoText{color:var(--muted);text-decoration:line-through}
+.todoDel{flex:0 0 auto;width:32px;height:32px;border-radius:10px;background:rgba(215,0,21,.08);
+  color:var(--red);font-weight:700}
+.todoDel:active{transform:scale(.92);background:rgba(215,0,21,.22)}
 .textBtn{padding:8px 14px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
   font-size:13px;color:var(--accent);font-weight:600;box-shadow:var(--shadow)}
 #searchBox{flex:1;min-width:140px;max-width:340px;padding:9px 14px;border:1px solid transparent;
@@ -150,7 +159,7 @@ nav.tabs::-webkit-scrollbar{display:none}
   box-shadow:0 14px 34px rgba(0,0,0,.18),0 3px 10px rgba(0,0,0,.12)}
 .destRow.settling{transition:transform .22s var(--spring)}
 .destRow.shifting{transition:transform .22s var(--spring)}
-body.destDragging{-webkit-user-select:none;user-select:none}
+body.listDragging{-webkit-user-select:none;user-select:none}
 .fixedNote{font-size:12px;color:var(--muted)}
 #addBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;
   width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;line-height:1;
@@ -328,6 +337,9 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   header h1{font-size:20px}
   .iconBtn{width:36px;height:36px}
   .textBtn{padding:7px 11px}
+  .myNameSelect{max-width:112px;padding:7px 8px;font-size:12.5px}
+  .tabLabel{display:none}
+  .tabLabelShort{display:inline}
   #searchToggle{display:inline-flex}
   #searchBox{display:none;order:5;flex-basis:100%;max-width:none;margin-top:2px}
   body.searchOpen #searchBox{display:block}
@@ -405,7 +417,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <button class="iconBtn" id="searchToggle" title="検索" aria-label="検索">⌕</button>
     <input id="searchBox" type="search" placeholder="検索（カード・完了・ルール）">
     <div class="spacer"></div>
-    <button class="iconBtn" id="bgmBtn" title="鳥のさえずりBGM" aria-label="BGM">♪</button>
+    <select id="myNameSelect" class="myNameSelect" title="自分を選ぶ" aria-label="自分を選ぶ"></select>
     <button class="iconBtn" id="reloadBtn" title="再読み込み" aria-label="再読み込み">⟳</button>
     <button class="textBtn" id="logoutBtn">ログアウト</button>
   </header>
@@ -415,12 +427,13 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <button class="tab" data-tab="done" data-icon="✓">完了</button>
     <button class="tab" data-tab="rules" data-icon="☰">ルール</button>
     <button class="tab" data-tab="recurring" data-icon="▤">月間表</button>
-    <button class="tab" data-tab="history" data-icon="↺">変更履歴<span class="badge" id="historyBadge"></span></button>
+    <button class="tab" data-tab="staff" data-icon="人">スタッフ</button>
+    <button class="tab" data-tab="history" data-icon="↺"><span class="tabLabel">変更履歴</span><span class="tabLabelShort">履歴</span><span class="badge" id="historyBadge"></span></button>
   </nav>
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.9（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.0（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -456,8 +469,8 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     </div>
     <div class="field" id="ruleCatField" style="display:none"><label>ルールの項目</label><select id="fRuleCategory"></select></div>
     <div class="twoCol">
-      <div class="field"><label>記入者</label><input id="fAuthor" placeholder="名前"></div>
-      <div class="field"><label>担当者</label><input id="fAssignee" placeholder="名前（任意）"></div>
+      <div class="field"><label>記入者</label><input id="fAuthor" list="staffList" placeholder="名前"></div>
+      <div class="field"><label>担当者</label><input id="fAssignee" list="staffList" placeholder="名前（任意）"><datalist id="staffList"></datalist></div>
     </div>
     <div class="twoCol">
       <div class="field"><label>期限</label><input id="fDeadline" type="date"></div>
@@ -486,7 +499,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <div class="field"><label>内容 *</label><input id="rContent" placeholder="例：塩素補充"></div>
     <div class="twoCol">
       <div class="field"><label>区分</label><input id="rCategory" placeholder="例：設備・清掃"></div>
-      <div class="field"><label>担当者</label><input id="rAssignee" placeholder="名前（任意）"></div>
+      <div class="field"><label>担当者</label><input id="rAssignee" list="staffList" placeholder="名前（任意）"></div>
     </div>
     <div class="field"><label>繰り返し</label>
       <div class="seg" id="rRecurrenceSeg">
@@ -574,6 +587,16 @@ const DEFAULT_TEMPLATES = [
   "忘れ物：○○（フロントで保管）"
 ];
 const TEMPLATES_FALLBACK_KEY = "handover-templates-fallback-v1";
+/* スタッフの初期一覧（本番は handover_staff テーブルで全スタッフ共有。
+   テーブル未作成時はこの端末の localStorage に保存して使う） */
+const DEFAULT_STAFF = ["川口","村中","林","藤井","作下","戸田","大野","内野",
+  "福山","栗原","芳","米山","宝村","村山","立山","松元"];
+const STAFF_FALLBACK_KEY = "handover-staff-fallback-v1";
+const TODOS_LOCAL_KEY = "handover-todos-local-v1"; // TODOは個人用：この端末だけに保存（共有しない）
+function defaultStaffRows(){
+  const now = new Date().toISOString();
+  return DEFAULT_STAFF.map((name,i)=>({id:"default-staff-"+(i+1), name, sort_order:i+1, created_at:now}));
+}
 function defaultTemplateRows(){
   // uid() 定義前にも呼ばれるため、初期行のidは固定文字列にする
   const now = new Date().toISOString();
@@ -587,6 +610,9 @@ let state = {
   search: "",
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
   templates: defaultTemplateRows(), templatesUnavailable: false,
+  staff: defaultStaffRows(), staffUnavailable: false,
+  todos: [],
+  myName: "", selectedStaff: null,
   snapshots: [], snapshotsLoaded: false, snapshotsUnavailable: false,
   showArchivedDone: false
 };
@@ -610,6 +636,7 @@ const store = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 };
+state.myName = store.get("handover-my-name") || "";
 const DATE_FMT = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"});
 const DATETIME_FMT = new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
 function todayJST(){
@@ -641,7 +668,8 @@ function demoSeed(){
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:1,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now},
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:15,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now}
     ],
-    cards: [], history: [], snapshots: [], templates: defaultTemplateRows()
+    cards: [], history: [], snapshots: [], templates: defaultTemplateRows(),
+    staff: defaultStaffRows()
   };
 }
 function demoLoad(){
@@ -649,6 +677,7 @@ function demoLoad(){
     const raw = store.get(DEMO_KEY);
     if(raw){ const db = JSON.parse(raw); if(!db.snapshots) db.snapshots = [];
       if(!Array.isArray(db.templates)) db.templates = defaultTemplateRows();
+      if(!Array.isArray(db.staff)) db.staff = defaultStaffRows();
       return db; }
   }catch(e){}
   const seed = demoSeed();
@@ -662,7 +691,8 @@ const TABLES = {
   cards:"handover_cards", destinations:"handover_destinations",
   ruleCategories:"handover_rule_categories", recurring:"handover_recurring",
   history:"handover_history", snapshots:"handover_snapshots",
-  templates:"handover_templates"
+  templates:"handover_templates",
+  staff:"handover_staff"
 };
 
 function sortTemplates(list){
@@ -707,6 +737,57 @@ async function loadTemplates(){
     }
   }
 }
+function sortStaff(list){
+  return [...list].sort((a,b)=>((a.sort_order||0)-(b.sort_order||0)) ||
+    String(a.created_at||"").localeCompare(String(b.created_at||"")));
+}
+function loadFallbackStaff(){
+  try{
+    const raw = store.get(STAFF_FALLBACK_KEY);
+    if(raw != null){
+      const list = JSON.parse(raw);
+      if(Array.isArray(list)) return sortStaff(list.filter(x=>x && typeof x.name==="string"));
+    }
+  }catch(e){}
+  return defaultStaffRows();
+}
+function saveFallbackStaff(){ store.set(STAFF_FALLBACK_KEY, JSON.stringify(state.staff)); }
+function loadLocalTodos(){
+  try{
+    const raw = store.get(TODOS_LOCAL_KEY);
+    if(raw != null){
+      const list = JSON.parse(raw);
+      if(Array.isArray(list)) return list.filter(x=>x && typeof x.text==="string");
+    }
+  }catch(e){}
+  return [];
+}
+function saveLocalTodos(){ store.set(TODOS_LOCAL_KEY, JSON.stringify(state.todos)); }
+/* スタッフの読み込み（共有）。テーブル未作成時は localStorage で動き続ける。
+   TODOは個人用なので、常にこの端末の localStorage から読む（Supabaseには保存しない） */
+async function loadStaffTodos(){
+  state.todos = loadLocalTodos();
+  if(demoMode){
+    demoDB = demoDB || demoLoad();
+    state.staff = sortStaff(demoDB.staff || []);
+    state.staffUnavailable = false;
+    return;
+  }
+  try{
+    const {data,error} = await sb.from(TABLES.staff)
+      .select("id,name,sort_order,created_at")
+      .order("sort_order",{ascending:true}).order("created_at",{ascending:true});
+    if(error) throw error;
+    state.staff = sortStaff(data || []);
+    state.staffUnavailable = false;
+  }catch(e){
+    if(isMissingTableError(e)){ state.staffUnavailable = true; state.staff = loadFallbackStaff(); }
+    else{ console.error("スタッフの読み込み失敗", e);
+      if(!state.staff.length) state.staff = loadFallbackStaff(); }
+  }
+  if(state.selectedStaff && !state.staff.some(x=>x.name===state.selectedStaff))
+    state.selectedStaff = null;
+}
 async function dbLoadAll(){
   if(demoMode){
     demoDB = demoLoad();
@@ -714,6 +795,7 @@ async function dbLoadAll(){
     state.cards = [...demoDB.cards]; state.destinations = [...demoDB.destinations];
     state.ruleCategories = [...demoDB.ruleCategories]; state.recurring = [...demoDB.recurring];
     await loadTemplates();
+    await loadStaffTodos();
     state.history = [...demoDB.history];
     state.snapshots = demoDB.snapshots.map(x=>({id:x.id,taken_on:x.taken_on,created_at:x.created_at}));
     state.snapshotsLoaded = true; state.snapshotsUnavailable = false;
@@ -731,6 +813,7 @@ async function dbLoadAll(){
   applyDestinationOrderFallback();
   state.ruleCategories = cats.data; state.recurring = recs.data; state.history = hist.data;
   await loadTemplates();
+  await loadStaffTodos();
 }
 
 async function dbInsert(kind, row){
@@ -1469,16 +1552,227 @@ async function moveTemplate(id, dir){
     refreshTemplatesUI();
   }catch(e){ console.error(e); toast("並び替えに失敗しました：" + (e.message||e)); }
 }
+
+/* ============================================================
+   スタッフ（自分選択・各人のページ・簡易TODO）
+   ============================================================ */
+function staffNames(){ return state.staff.map(x=>x.name); }
+function openTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && !t.done); }
+function doneTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && t.done); }
+function assignedOpenCards(name){
+  return sortByDeadline(state.cards.filter(c=>
+    c.assignee===name && ["new","todo","doing"].includes(c.status)));
+}
+let myNameOptionsSig = "";
+function renderMyNameSelect(){
+  const sel = $("myNameSelect");
+  if(!sel) return;
+  const names = staffNames();
+  const sig = names.join("|") + "#" + state.myName;
+  if(sig === myNameOptionsSig && sel.options.length) return; // 開いているプルダウンを邪魔しない
+  myNameOptionsSig = sig;
+  const extra = state.myName && !names.includes(state.myName) ? [state.myName] : [];
+  sel.innerHTML = `<option value="">自分を選ぶ</option>` +
+    [...names, ...extra].map(n=>
+      `<option value="${esc(n)}"${n===state.myName?" selected":""}>${esc(n)}${extra.includes(n)?"（一覧に無し）":""}</option>`).join("");
+  const dl = $("staffList");
+  if(dl) dl.innerHTML = names.map(n=>`<option value="${esc(n)}">`).join("");
+}
+function renderStaff(){
+  const sel = state.selectedStaff;
+  if(sel && state.staff.some(x=>x.name===sel)) return renderStaffPage(sel);
+  let html = `<div class="panel"><h2>スタッフ（${state.staff.length}人）</h2>
+    <div class="fixedNote">名前をタップすると、その人のページ（担当の引継ぎ・TODO）が開きます。
+    ≡ を掴んでドラッグすると並び替えできます。上の「自分を選ぶ」で自分を設定すると、記入者に自動で入ります。</div>
+    <div style="height:8px"></div>
+    <div class="destList" id="staffListRows">`;
+  html += state.staff.map(x=>{
+    const todoCnt = openTodosOf(x.name).length;
+    const cardCnt = assignedOpenCards(x.name).length;
+    return `<div class="destRow" data-staff-row="${x.id}">
+      <span class="dragHandle" data-drag-staff="${x.id}" role="button" aria-label="${esc(x.name)}をドラッグして並び替え" title="ドラッグして並び替え">≡</span>
+      <button type="button" class="staffNameBtn" data-open-staff="${esc(x.name)}">${esc(x.name)}</button>
+      ${x.name===state.myName?`<span class="tag selfTag">自分</span>`:""}
+      ${cardCnt?`<span class="tag">担当 ${cardCnt}</span>`:""}
+      ${todoCnt?`<span class="chipBadge" title="未完了TODO">${todoCnt>99?"99+":todoCnt}</span>`:""}
+      <button class="miniBtn danger" data-delete-staff="${x.id}">削除</button>
+    </div>`;
+  }).join("");
+  html += `</div>
+    <div class="inlineForm">
+      <input id="newStaffName" placeholder="新しいスタッフ名">
+      <button class="primaryBtn" id="addStaffBtn">追加</button>
+    </div>
+    <div class="fixedNote" style="margin-top:6px">スタッフを削除すると、この端末に保存したその人のTODOも一緒に消えます。既にあるカードの担当者表示は残ります。</div>
+  </div>`;
+  return html;
+}
+function renderStaffPage(name){
+  const cards = assignedOpenCards(name);
+  const open = openTodosOf(name);
+  const done = doneTodosOf(name);
+  const todoRow = t=>`<div class="todoRow${t.done?" done":""}" data-todo-row="${t.id}">
+      <input type="checkbox" data-todo-toggle="${t.id}" ${t.done?"checked":""} aria-label="TODO完了">
+      <span class="todoText">${esc(t.text)}</span>
+      <button type="button" class="todoDel" data-todo-delete="${t.id}" aria-label="TODOを削除">×</button>
+    </div>`;
+  return `<div class="panel">
+    <button class="miniBtn" id="staffBackBtn">‹ スタッフ一覧へ</button>
+    <h2 style="margin-top:10px">${esc(name)}${name===state.myName?' <span class="tag selfTag">自分</span>':""}</h2>
+    ${name!==state.myName?`<div class="inlineForm" style="margin:0 0 6px">
+      <button class="miniBtn" data-set-myself="${esc(name)}">自分に設定する</button></div>`:""}
+    <h3>TODO（未完了 ${open.length}件）</h3>
+    <div class="fixedNote" style="margin-bottom:8px">この端末だけに保存（共有されません）。他の人のTODOも、この端末で入れた分しか見えません。</div>
+    ${open.length ? open.map(todoRow).join("") : `<div class="empty">TODOはまだありません</div>`}
+    <div class="inlineForm">
+      <input id="newTodoText" placeholder="${esc(name)}のTODOを追加">
+      <button class="primaryBtn" id="addTodoBtn">追加</button>
+    </div>
+    ${done.length?`<h3>完了したTODO（${done.length}件）</h3>
+      ${done.map(todoRow).join("")}
+      <div class="inlineForm"><button class="miniBtn danger" id="clearDoneTodosBtn">完了したTODOをまとめて削除</button></div>`:""}
+    <h3>${esc(name)}宛ての引継ぎ（未完了 ${cards.length}件）</h3>
+    ${cards.length ? cards.map(c=>cardHTML(c)).join("")
+                   : `<div class="empty">担当の引継ぎはまだありません</div>`}
+    <div class="inlineForm"><button class="primaryBtn" data-add-card-for="${esc(name)}">＋ ${esc(name)}宛ての引継ぎを追加</button></div>
+  </div>`;
+}
+/* 楽観更新の共通後始末：失敗したら戻して通知 */
+function syncDemoStaff(){
+  if(!demoMode) return;
+  demoDB.staff = [...state.staff]; demoSave(demoDB);
+}
+function addStaff(){
+  const name = $("newStaffName").value.trim();
+  if(!name){ toast("スタッフ名を入れてください"); return; }
+  if(staffNames().includes(name)){ toast("同じスタッフが既にあります"); return; }
+  const row = {id:uid(), name,
+    sort_order: Math.max(0, ...state.staff.map(x=>x.sort_order||0)) + 1,
+    created_at:new Date().toISOString()};
+  state.staff.push(row);
+  render(); toast("スタッフを追加しました");
+  beginMutation();
+  (state.staffUnavailable
+    ? Promise.resolve().then(()=>saveFallbackStaff())
+    : dbInsert("staff", row).then(saved=>{ replaceInState("staff", saved); syncDemoStaff(); }))
+    .then(()=>addHistory("スタッフ", `スタッフ「${name}」を追加しました`))
+    .catch(e=>{
+      console.error(e);
+      state.staff = state.staff.filter(x=>x.id!==row.id);
+      if(state.staffUnavailable) saveFallbackStaff(); else syncDemoStaff();
+      render(); toast("追加に失敗しました：" + (e.message||e));
+    })
+    .finally(endMutation);
+}
+function deleteStaff(id){
+  const person = state.staff.find(x=>x.id===id);
+  if(!person) return;
+  if(!confirm(`スタッフ「${person.name}」を削除しますか？\nこの端末に保存したその人のTODOも一緒に消えます。既にあるカードの担当者表示は残ります。`)) return;
+  const idx = state.staff.indexOf(person);
+  const removedTodos = state.todos.filter(t=>t.staff_name===person.name);
+  state.staff = state.staff.filter(x=>x.id!==id);
+  state.todos = state.todos.filter(t=>t.staff_name!==person.name);
+  if(state.selectedStaff===person.name) state.selectedStaff = null;
+  render(); toast("スタッフを削除しました");
+  beginMutation();
+  saveLocalTodos(); // その人のTODO（この端末分）も消す
+  const work = state.staffUnavailable
+    ? Promise.resolve().then(()=>saveFallbackStaff())
+    : dbDelete("staff", id).then(()=>syncDemoStaff());
+  work
+    .then(()=>addHistory("スタッフ", `スタッフ「${person.name}」を削除しました`))
+    .catch(e=>{
+      console.error(e);
+      if(!state.staff.some(x=>x.id===id))
+        state.staff.splice(Math.min(idx, state.staff.length), 0, person);
+      for(const t of removedTodos) if(!state.todos.some(x=>x.id===t.id)) state.todos.push(t);
+      saveLocalTodos();
+      if(state.staffUnavailable) saveFallbackStaff(); else syncDemoStaff();
+      render(); toast("削除に失敗しました：" + (e.message||e));
+    })
+    .finally(endMutation);
+}
+async function saveStaffOrder(changed){
+  if(state.staffUnavailable){ saveFallbackStaff(); return; }
+  if(demoMode){ syncDemoStaff(); return; }
+  const results = await Promise.all(changed.map(x=>
+    sb.from(TABLES.staff).update({sort_order:x.sort_order}).eq("id", x.id)));
+  const err = results.find(r=>r.error);
+  if(err) throw err.error;
+}
+function reorderStaff(from, to){
+  if(from===to || from<0 || to<0) return false;
+  const prev = state.staff;
+  const list = [...prev];
+  const [moved] = list.splice(from,1);
+  list.splice(to,0,moved);
+  const changed = [];
+  list.forEach((x,i)=>{ if(x.sort_order !== i+1){ x.sort_order = i+1; changed.push(x); } });
+  state.staff = list;
+  render();
+  toast(`「${moved.name}」を移動しました`);
+  beginMutation();
+  saveStaffOrder(changed)
+    .then(()=>addHistory("スタッフ", `スタッフ「${moved.name}」を${to+1}番目に移動しました`))
+    .catch(e=>{
+      console.error("スタッフ並び順の保存失敗", e);
+      prev.forEach((x,i)=>{ x.sort_order = i+1; });
+      state.staff = prev;
+      render();
+      toast("並び順の保存に失敗しました。元の順序に戻しました");
+    })
+    .finally(endMutation);
+  return true;
+}
+function addTodo(){
+  const name = state.selectedStaff;
+  const text = $("newTodoText").value.trim();
+  if(!name) return;
+  if(!text){ toast("TODOを入れてください"); return; }
+  const now = new Date().toISOString();
+  state.todos.push({id:uid(), staff_name:name, text, done:false,
+    sort_order: Math.max(0, ...state.todos.map(t=>t.sort_order||0)) + 1,
+    created_at:now, updated_at:now});
+  saveLocalTodos();
+  render(); toast("TODOを追加しました");
+  const input = $("newTodoText"); if(input) input.focus();
+}
+function toggleTodo(id, done){
+  const todo = state.todos.find(t=>t.id===id);
+  if(!todo) return;
+  todo.done = done;
+  todo.updated_at = new Date().toISOString();
+  saveLocalTodos();
+  render();
+}
+function deleteTodo(id){
+  if(!state.todos.some(t=>t.id===id)) return;
+  state.todos = state.todos.filter(t=>t.id!==id);
+  saveLocalTodos();
+  render(); toast("TODOを削除しました");
+}
+function clearDoneTodos(){
+  const done = doneTodosOf(state.selectedStaff);
+  if(!done.length) return;
+  if(!confirm(`完了したTODO ${done.length}件をまとめて削除しますか？`)) return;
+  const ids = new Set(done.map(t=>t.id));
+  state.todos = state.todos.filter(t=>!ids.has(t.id));
+  saveLocalTodos();
+  render(); toast("完了したTODOを削除しました");
+}
+
 function render(){
   document.querySelectorAll("#tabs .tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===state.tab));
   renderDestChips();
   renderTemplateChips();
+  renderMyNameSelect();
   const area = $("mainArea");
   if(state.search) area.innerHTML = renderSearch();
   else if(state.tab==="board") area.innerHTML = renderBoard();
   else if(state.tab==="done") area.innerHTML = renderDone();
   else if(state.tab==="rules") area.innerHTML = renderRules();
   else if(state.tab==="recurring") area.innerHTML = renderRecurring();
+  else if(state.tab==="staff") area.innerHTML = renderStaff();
   else if(state.tab==="history"){
     if(!state.snapshotsLoaded && !snapshotsLoading) loadSnapshotList().then(()=>{ if(state.tab==="history") render(); });
     area.innerHTML = renderHistory();
@@ -1750,7 +2044,8 @@ function bindMainEvents(){
     };
   });
   // 宛先（ドラッグ並び替え含む）
-  bindDestinationDrag(area);
+  bindListDrag(area, "#destList", "data-dest-row", "data-drag-dest", reorderDestinations);
+  bindListDrag(area, "#staffListRows", "data-staff-row", "data-drag-staff", reorderStaff);
   const addDest = $("addDestBtn");
   if(addDest) addDest.onclick = ()=>{
     const name = $("newDestName").value.trim();
@@ -1761,7 +2056,7 @@ function bindMainEvents(){
     const row = {id:uid(), name, sort_order:maxOrder+1, is_fixed:false, created_at:new Date().toISOString()};
     state.destinations.push(row);
     render(); toast("宛先を追加しました");
-    beginDestMutation();
+    beginMutation();
     dbInsert("destinations", row)
       .then(saved=>{ replaceInState("destinations", saved); addHistory("宛先", `宛先「${name}」を追加しました`); })
       .catch(e=>{
@@ -1769,7 +2064,7 @@ function bindMainEvents(){
         state.destinations = state.destinations.filter(d=>d.id!==row.id);
         render(); toast("追加に失敗しました：" + (e.message||e));
       })
-      .finally(endDestMutation);
+      .finally(endMutation);
   };
   area.querySelectorAll("[data-delete-dest]").forEach(btn=>{
     btn.onclick = ()=>{
@@ -1783,7 +2078,7 @@ function bindMainEvents(){
       state.destinations = state.destinations.filter(d=>d.id!==dest.id);
       if(state.destFilter===dest.name) state.destFilter="すべて";
       render(); toast("宛先を削除しました");
-      beginDestMutation();
+      beginMutation();
       dbDelete("destinations", dest.id)
         .then(()=>{ addHistory("宛先", `宛先「${dest.name}」を削除しました`); })
         .catch(e=>{
@@ -1793,27 +2088,64 @@ function bindMainEvents(){
           state.destFilter = prevFilter;
           render(); toast("削除に失敗しました：" + (e.message||e));
         })
-        .finally(endDestMutation);
+        .finally(endMutation);
     };
+  });
+  // スタッフ
+  area.querySelectorAll("[data-open-staff]").forEach(btn=>{
+    btn.onclick = ()=>{ state.selectedStaff = btn.dataset.openStaff; render(); };
+  });
+  area.querySelectorAll("[data-delete-staff]").forEach(btn=>{
+    btn.onclick = ()=>deleteStaff(btn.dataset.deleteStaff);
+  });
+  const addStaffBtn = $("addStaffBtn");
+  if(addStaffBtn) addStaffBtn.onclick = addStaff;
+  const newStaffName = $("newStaffName");
+  if(newStaffName) newStaffName.addEventListener("keydown", e=>{ if(e.key==="Enter") addStaff(); });
+  const staffBack = $("staffBackBtn");
+  if(staffBack) staffBack.onclick = ()=>{ state.selectedStaff = null; render(); };
+  area.querySelectorAll("[data-set-myself]").forEach(btn=>{
+    btn.onclick = ()=>{
+      state.myName = btn.dataset.setMyself;
+      store.set("handover-my-name", state.myName);
+      store.set("handover-author", state.myName);
+      myNameOptionsSig = "";
+      render(); toast(`自分を「${state.myName}」に設定しました`);
+    };
+  });
+  const addTodoBtn = $("addTodoBtn");
+  if(addTodoBtn) addTodoBtn.onclick = addTodo;
+  const newTodoText = $("newTodoText");
+  if(newTodoText) newTodoText.addEventListener("keydown", e=>{ if(e.key==="Enter") addTodo(); });
+  area.querySelectorAll("[data-todo-toggle]").forEach(box=>{
+    box.addEventListener("change", ()=>toggleTodo(box.dataset.todoToggle, box.checked));
+  });
+  area.querySelectorAll("[data-todo-delete]").forEach(btn=>{
+    btn.onclick = ()=>deleteTodo(btn.dataset.todoDelete);
+  });
+  const clearDone = $("clearDoneTodosBtn");
+  if(clearDone) clearDone.onclick = clearDoneTodos;
+  area.querySelectorAll("[data-add-card-for]").forEach(btn=>{
+    btn.onclick = ()=>openCardModal(null, null, null, btn.dataset.addCardFor);
   });
 }
 
-/* ---------- 宛先のドラッグ並び替え ---------- */
+/* ---------- 宛先・スタッフのドラッグ並び替え ---------- */
 const DEST_ORDER_FALLBACK_KEY = "handover-dest-order-fallback";
 /* 並び順の保存。全スタッフ共有（handover_destinations.sort_order）。
    列が無い等の失敗時は、この端末のlocalStorageに順序を残して表示に反映する */
 /* ドラッグ中・宛先の保存中はRealtime再描画を止め、終わってからまとめて反映する
    （途中で再描画されると掴んでいる行が消え、保存前の古い順序に戻って見えるため） */
-let destDragActive = false;
-let destMutationDepth = 0;
+let listDragActive = false;
+let mutationDepth = 0;
 let realtimeDeferred = false;
-function beginDestMutation(){ destMutationDepth++; }
-function endDestMutation(){
-  destMutationDepth = Math.max(0, destMutationDepth-1);
+function beginMutation(){ mutationDepth++; }
+function endMutation(){
+  mutationDepth = Math.max(0, mutationDepth-1);
   flushRealtimeDeferred();
 }
 function flushRealtimeDeferred(){
-  if(destDragActive || destMutationDepth > 0 || !realtimeDeferred) return;
+  if(listDragActive || mutationDepth > 0 || !realtimeDeferred) return;
   realtimeDeferred = false;
   scheduleRealtimeReload();
 }
@@ -1856,7 +2188,7 @@ function reorderDestinations(from, to){
   state.destinations = list;
   render();
   toast(`宛先「${moved.name}」を移動しました`);
-  beginDestMutation();
+  beginMutation();
   saveDestinationOrder(changed)
     .then(()=>{ addHistory("宛先", `宛先「${moved.name}」を${to+1}番目に移動しました`); })
     .catch(e=>{
@@ -1866,29 +2198,29 @@ function reorderDestinations(from, to){
       render();
       toast("並び順の保存に失敗しました。元の順序に戻しました");
     })
-    .finally(endDestMutation);
+    .finally(endMutation);
   return true;
 }
 /* 収束アニメーション中に次のドラッグが始まったら、保留中の並び替えを先に確定させる */
-let pendingDestSettle = null;
-function flushPendingDestSettle(){
-  if(!pendingDestSettle) return;
-  const p = pendingDestSettle; pendingDestSettle = null;
+let pendingListSettle = null;
+function flushPendingListSettle(){
+  if(!pendingListSettle) return;
+  const p = pendingListSettle; pendingListSettle = null;
   clearTimeout(p.timer);
   p.apply();
 }
 /* ≡ハンドルを掴んでドラッグ。掴んだ行はtransformのみで指に1:1追従し、
    他の行の避けもtransformのみ（位置が変わる時だけ書き換え）。
    pointermoveはrequestAnimationFrameで間引く。ハンドル以外は通常スクロール */
-function bindDestinationDrag(area){
-  const listEl = area.querySelector("#destList");
+function bindListDrag(area, listSel, rowAttr, handleAttr, onReorder){
+  const listEl = area.querySelector(listSel);
   if(!listEl) return;
-  listEl.querySelectorAll("[data-drag-dest]").forEach(handle=>{
+  listEl.querySelectorAll(`[${handleAttr}]`).forEach(handle=>{
     handle.addEventListener("pointerdown", ev=>{
       if(ev.button != null && ev.button !== 0) return;
-      flushPendingDestSettle(); // 前回の収束が残っていたら確定してから掴む（割り込み可能）
-      const rows = [...listEl.querySelectorAll("[data-dest-row]")];
-      const row = handle.closest("[data-dest-row]");
+      flushPendingListSettle(); // 前回の収束が残っていたら確定してから掴む（割り込み可能）
+      const rows = [...listEl.querySelectorAll(`[${rowAttr}]`)];
+      const row = handle.closest(`[${rowAttr}]`);
       const from = rows.indexOf(row);
       if(from < 0 || rows.length < 2) return;
       ev.preventDefault();
@@ -1900,8 +2232,8 @@ function bindDestinationDrag(area){
       const startY = ev.clientY;
       let to = from, latestY = ev.clientY, rafId = 0, finished = false;
       const appliedShift = rows.map(()=>0);
-      destDragActive = true;
-      document.body.classList.add("destDragging");
+      listDragActive = true;
+      document.body.classList.add("listDragging");
       rows.forEach(r=>{ if(r!==row) r.classList.add("shifting"); });
       row.classList.add("dragging");
       row.style.transform = "translate3d(0,0,0) scale(1.02)";
@@ -1934,12 +2266,12 @@ function bindDestinationDrag(area){
         handle.removeEventListener("pointerup", onUp);
         handle.removeEventListener("pointercancel", onCancel);
         if(rafId){ cancelAnimationFrame(rafId); rafId = 0; }
-        document.body.classList.remove("destDragging");
+        document.body.classList.remove("listDragging");
         const target = cancelled ? from : to;
         const apply = ()=>{
-          destDragActive = false;
+          listDragActive = false;
           if(target !== from){
-            reorderDestinations(from, target); // 即時描画＋裏で保存
+            onReorder(from, target); // 即時描画＋裏で保存
           }else{
             rows.forEach(r=>{ r.classList.remove("shifting","dragging","settling"); r.style.transform=""; });
           }
@@ -1949,8 +2281,8 @@ function bindDestinationDrag(area){
         // バネで収めてから確定（次のドラッグで割り込まれたら即確定）
         row.classList.add("settling");
         row.style.transform = `translate3d(0,${(target-from)*step}px,0) scale(1)`;
-        const timer = setTimeout(()=>{ pendingDestSettle = null; apply(); }, 180);
-        pendingDestSettle = {timer, apply};
+        const timer = setTimeout(()=>{ pendingListSettle = null; apply(); }, 180);
+        pendingListSettle = {timer, apply};
       };
       const onUp = ()=>finish(false);
       const onCancel = ()=>finish(true);
@@ -2035,7 +2367,7 @@ function renderPhotoEdit(){
   const add = $("addPhotoBtn");
   if(add) add.onclick = ()=>$("photoInput").click();
 }
-function openCardModal(card, presetDest, presetDeadline){
+function openCardModal(card, presetDest, presetDeadline, presetAssignee){
   editingCard = card || null;
   editingPhotos = card ? [...(card.photos||[])] : [];
   $("cardModalTitle").textContent = card
@@ -2043,8 +2375,8 @@ function openCardModal(card, presetDest, presetDeadline){
     : (presetDest==="ルール" ? "ルールを追加" : "引き継ぎを追加");
   $("fContent").value = card ? card.content : "";
   $("fCategory").value = card ? (card.category||"") : "";
-  $("fAuthor").value = card ? (card.author||"") : (store.get("handover-author")||"");
-  $("fAssignee").value = card ? (card.assignee||"") : "";
+  $("fAuthor").value = card ? (card.author||"") : (state.myName || store.get("handover-author") || "");
+  $("fAssignee").value = card ? (card.assignee||"") : (presetAssignee || "");
   $("fDeadline").value = card ? (card.deadline||"") : (presetDeadline || "");
   setSeg("fPrioritySeg","p", card ? card.priority : "normal");
   refreshDestSelect(card ? card.destination : (presetDest || "全員"));
@@ -2267,13 +2599,15 @@ function snapshotData(){
     version: 1, taken_at: new Date().toISOString(),
     cards: copy(state.cards), destinations: copy(state.destinations),
     ruleCategories: copy(state.ruleCategories), recurring: copy(state.recurring),
-    templates: copy(state.templates)
+    templates: copy(state.templates),
+    staff: copy(state.staff)
   };
 }
 function isMissingTableError(e){
   const m = String((e && (e.code || e.message)) || "");
   return m.includes("42P01") || m.includes("PGRST205") ||
-    m.includes("handover_snapshots") || m.includes("handover_templates");
+    m.includes("handover_snapshots") || m.includes("handover_templates") ||
+    m.includes("handover_staff");
 }
 async function loadSnapshotList(){
   if(snapshotsLoading) return;
@@ -2392,7 +2726,7 @@ async function restoreSnapshot(id){
   try{ sn = await fetchSnapshot(id); }
   catch(e){ toast("バックアップを取得できませんでした：" + (e.message||e)); return; }
   const d = sn.data || {};
-  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例${Array.isArray(d.templates)?"・定型文":""}は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
+  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例${Array.isArray(d.templates)?"・定型文":""}${Array.isArray(d.staff)?"・スタッフ":""}は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
   try{
     await savePreRestoreSnapshot();
     if(demoMode){
@@ -2400,12 +2734,15 @@ async function restoreSnapshot(id){
       demoDB.cards = copy(d.cards); demoDB.destinations = copy(d.destinations);
       demoDB.ruleCategories = copy(d.ruleCategories); demoDB.recurring = copy(d.recurring);
       if(Array.isArray(d.templates)) demoDB.templates = copy(d.templates);
+      if(Array.isArray(d.staff)) demoDB.staff = copy(d.staff);
       demoSave(demoDB);
     }else{
       // FKの都合でカード→定例→ルール項目→宛先の順に消し、逆順に入れる
       const restoreTemplates = Array.isArray(d.templates) && !state.templatesUnavailable;
+      const restoreStaff = Array.isArray(d.staff) && !state.staffUnavailable;
       const deleteTables = [TABLES.cards, TABLES.recurring, TABLES.ruleCategories, TABLES.destinations];
       if(restoreTemplates) deleteTables.push(TABLES.templates);
+      if(restoreStaff) deleteTables.push(TABLES.staff);
       for(const t of deleteTables){
         const {error} = await sb.from(t).delete().neq("id","00000000-0000-0000-0000-000000000000");
         if(error) throw error;
@@ -2415,6 +2752,7 @@ async function restoreSnapshot(id){
         [TABLES.recurring, d.recurring], [TABLES.cards, d.cards]
       ];
       if(restoreTemplates) inserts.push([TABLES.templates, d.templates]);
+      if(restoreStaff) inserts.push([TABLES.staff, d.staff]);
       for(const [t,rows] of inserts){
         if(rows && rows.length){
           const {error} = await sb.from(t).insert(rows);
@@ -2460,215 +2798,16 @@ function viewerStep(dir){
 }
 
 /* ============================================================
-   BGM（WebAudio生成・初期ON・外部ファイルなし）
-   鳥のさえずり（周波数スイープ合成）＋柔らかいパッド＋風。
-   自動再生制限のため最初のタップ/クリックで開始する。
-   ============================================================ */
-let bgm = null;          // 鳴っている（ctx.state==="running"）ときだけ入る
-let bgmCtx = null;       // 生成済みAudioContext（suspendedの間も保持して再試行する）
-let bgmStarting = false;
-let bgmEnabled = store.get("handover-bgm") !== "off"; // 初期ON
-function bgmRunning(){ return !!(bgm && bgm.ctx.state === "running"); }
-function updateBgmBtn(){
-  const btn = $("bgmBtn");
-  if(!btn) return;
-  const running = bgmRunning();
-  btn.classList.toggle("on", running);
-  btn.classList.toggle("waiting", bgmEnabled && !running);
-  btn.classList.toggle("off", !bgmEnabled);
-  btn.setAttribute("aria-pressed", running ? "true" : "false");
-  btn.title = running ? "鳥のさえずりBGMを止める"
-    : bgmEnabled ? "鳥のさえずりBGM（画面をタップすると鳴ります）"
-    : "鳥のさえずりBGMを鳴らす";
-}
-/* 携帯で鳴らなかった原因:
-   旧コードは AudioContext を作った時点で「開始済み」扱い（bgmに格納）にし、
-   resume() の成否を見ていなかった。iOS Safari等では pointerdown だけでは
-   音声が解錠されず suspended のままになり、その後のタップも
-   「開始済み」として素通りするため、二度と鳴らなかった。
-   対策: running になるまで開始済みにせず、pointerdown/touchend/click/
-   pointerup/keydown のたびに resume を試行。解錠用に無音バッファも鳴らす。 */
-async function startBGM(){
-  if(!bgmEnabled || bgmRunning() || bgmStarting) { updateBgmBtn(); return; }
-  bgmStarting = true;
-  try{
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if(!AC) return;
-    if(!bgmCtx || bgmCtx.state === "closed") bgmCtx = new AC();
-    const ctx = bgmCtx;
-    // iOS解錠: ユーザー操作の中で無音バッファを再生し、resumeを待つ
-    try{
-      const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
-      const src = ctx.createBufferSource(); src.buffer = buf;
-      src.connect(ctx.destination); src.start(0);
-    }catch(e){}
-    if(ctx.state !== "running"){
-      try{ await ctx.resume(); }catch(e){}
-    }
-    if(ctx.state !== "running"){ updateBgmBtn(); return; } // 次のタップで再試行
-    if(bgm){ updateBgmBtn(); return; } // 既に鳴っている
-    buildBGM(ctx);
-  }catch(e){
-    console.error("BGM開始失敗", e);
-  }finally{
-    bgmStarting = false;
-    updateBgmBtn();
-  }
-}
-function buildBGM(ctx){
-  const master = ctx.createGain(); master.gain.value = 0;
-  master.connect(ctx.destination);
-  master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 2.0);
-  bgm = {ctx, master, timers:[]};
-  ctx.onstatechange = ()=>updateBgmBtn();
-
-  // --- 柔らかいパッド（ごく小さく） ---
-  const padGain = ctx.createGain(); padGain.gain.value = 0.016;
-  const padFilter = ctx.createBiquadFilter(); padFilter.type="lowpass"; padFilter.frequency.value=720;
-  padGain.connect(padFilter); padFilter.connect(master);
-  const chords = [
-    [261.63,329.63,392.00,493.88],[220.00,261.63,329.63,392.00],
-    [174.61,220.00,261.63,329.63],[196.00,246.94,293.66,392.00]
-  ];
-  let step=0, padOscs=[];
-  function later(fn, ms){
-    const id = setTimeout(()=>{ if(bgm) bgm.timers = bgm.timers.filter(x=>x!==id); fn(); }, ms);
-    bgm.timers.push(id);
-    return id;
-  }
-  function playChord(){
-    if(!bgm) return;
-    const t = ctx.currentTime;
-    padOscs.forEach(o=>{ try{
-      o.g.gain.linearRampToValueAtTime(0,t+4); o.osc.stop(t+4.2);
-      o.osc.onended = ()=>{ try{ o.osc.disconnect(); o.g.disconnect(); }catch(e){} };
-    }catch(e){} });
-    padOscs = chords[step%chords.length].map(freq=>{
-      const osc=ctx.createOscillator(); osc.type="sine"; osc.frequency.value=freq;
-      const g=ctx.createGain(); g.gain.value=0;
-      g.gain.linearRampToValueAtTime(0.25,t+3.5);
-      osc.connect(g); g.connect(padGain); osc.start(t);
-      return {osc,g};
-    });
-    step++;
-    later(playChord, 9000);
-  }
-  playChord();
-
-  // --- 風（フィルタを通したノイズ、ゆっくり揺れる） ---
-  const noiseBuf = ctx.createBuffer(1, ctx.sampleRate*3, ctx.sampleRate);
-  const nd = noiseBuf.getChannelData(0);
-  let last=0;
-  for(let i=0;i<nd.length;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; nd[i]=last*3.2; }
-  const wind = ctx.createBufferSource(); wind.buffer=noiseBuf; wind.loop=true;
-  const windFilter = ctx.createBiquadFilter(); windFilter.type="bandpass";
-  windFilter.frequency.value=480; windFilter.Q.value=0.6;
-  const windGain = ctx.createGain(); windGain.gain.value=0.05;
-  const lfo = ctx.createOscillator(); lfo.frequency.value=0.07;
-  const lfoGain = ctx.createGain(); lfoGain.gain.value=0.028;
-  lfo.connect(lfoGain); lfoGain.connect(windGain.gain);
-  wind.connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
-  wind.start(); lfo.start();
-
-  // --- 鳥のさえずり ---
-  let activeVoices = 0;
-  const MAX_VOICES = 8;
-  function chirp(t0, baseFreq, pan){
-    if(activeVoices >= MAX_VOICES) return;
-    activeVoices++;
-    // 1音: 上がって下がる周波数スイープ＋倍音、短い包絡
-    const dur = 0.09 + Math.random()*0.09;
-    const osc = ctx.createOscillator(); osc.type="sine";
-    const f = baseFreq * (0.92 + Math.random()*0.2);
-    osc.frequency.setValueAtTime(f*0.82, t0);
-    osc.frequency.exponentialRampToValueAtTime(f*1.18, t0+dur*0.35);
-    osc.frequency.exponentialRampToValueAtTime(f*0.9, t0+dur);
-    const harm = ctx.createOscillator(); harm.type="sine";
-    harm.frequency.setValueAtTime(f*1.64, t0);
-    harm.frequency.exponentialRampToValueAtTime(f*2.2, t0+dur*0.35);
-    harm.frequency.exponentialRampToValueAtTime(f*1.7, t0+dur);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(0.055, t0+dur*0.25);
-    g.gain.linearRampToValueAtTime(0, t0+dur);
-    const hg = ctx.createGain(); hg.gain.value=0.18;
-    let out = g;
-    if(ctx.createStereoPanner){
-      const panner = ctx.createStereoPanner(); panner.pan.value = pan;
-      g.connect(panner); out = panner;
-    }
-    osc.connect(g); harm.connect(hg); hg.connect(g);
-    out.connect(master);
-    osc.start(t0); osc.stop(t0+dur+0.02);
-    harm.start(t0); harm.stop(t0+dur+0.02);
-    osc.onended = ()=>{ activeVoices = Math.max(0, activeVoices-1);
-      try{ osc.disconnect(); harm.disconnect(); g.disconnect(); hg.disconnect(); out.disconnect(); }catch(e){} };
-  }
-  function singOnce(){
-    // 1フレーズだけ鳴らす（次回予約はしない＝連鎖を作らない）
-    if(!bgm) return;
-    const base = 2600 + Math.random()*1500;          // 鳥ごとに音程が違う
-    const pan = Math.random()*1.4 - 0.7;             // 左右の位置
-    const notes = 2 + Math.floor(Math.random()*5);   // 2〜6音のフレーズ
-    let t = ctx.currentTime + 0.05;
-    for(let i=0;i<notes;i++){
-      chirp(t, base, pan);
-      t += 0.13 + Math.random()*0.16;
-      if(Math.random()<0.25) t += 0.22;              // たまに間を空ける
-    }
-  }
-  function phrase(){
-    if(!bgm) return;
-    singOnce();
-    // たまに遠くの鳥が重なる（1回だけ。ここから新しい連鎖は作らない）
-    if(Math.random()<0.3) later(singOnce, 400 + Math.random()*900);
-    // 次のさえずりまで 1.2〜5.5秒（連鎖はこの1本だけ）
-    later(phrase, 1200 + Math.random()*4300);
-  }
-  later(phrase, 600);
-  updateBgmBtn();
-}
-function stopBGM(){
-  if(!bgm){ updateBgmBtn(); return; }
-  const {ctx, master, timers} = bgm; bgm = null;
-  timers.forEach(clearTimeout);
-  try{
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.9);
-  }catch(e){}
-  // ctxは閉じずに残す（携帯では作り直しより再開の方が確実）。次回はresumeで再開。
-  setTimeout(()=>{
-    try{ master.disconnect(); }catch(e){} // 旧パッド/風ノードごと切り離す
-    if(!bgm && ctx.state==="running") ctx.suspend().catch(()=>{});
-    updateBgmBtn();
-  }, 1100);
-  updateBgmBtn();
-}
-function toggleBGM(){
-  if(bgmRunning()){
-    bgmEnabled = false;
-    store.set("handover-bgm", "off");
-    stopBGM();
-  }else{
-    // 鳴っていない状態で押したら「鳴らす」（このタップ自体が解錠操作になる）
-    bgmEnabled = true;
-    store.set("handover-bgm", "on");
-    startBGM();
-  }
-  updateBgmBtn();
-}
-
-/* ============================================================
    認証・初期化
    ============================================================ */
 /* ---------- リアルタイム反映（Supabase Realtime） ---------- */
 let realtimeChannel = null;
 let realtimeTimer = null;
 function scheduleRealtimeReload(){
-  if(destDragActive || destMutationDepth > 0){ realtimeDeferred = true; return; }
+  if(listDragActive || mutationDepth > 0){ realtimeDeferred = true; return; }
   clearTimeout(realtimeTimer);
   realtimeTimer = setTimeout(()=>{
-    if(destDragActive || destMutationDepth > 0){ realtimeDeferred = true; return; }
+    if(listDragActive || mutationDepth > 0){ realtimeDeferred = true; return; }
     const modalOpen = document.querySelector(".modalBack.show");
     const ae = document.activeElement;
     const typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id!=="searchBox";
@@ -2717,7 +2856,7 @@ async function doLogin(){
   }finally{ btn.disabled = false; btn.textContent = "ログイン"; }
 }
 async function doLogout(){
-  stopBGM(); stopRealtime();
+  stopRealtime();
   if(!demoMode && sb) await sb.auth.signOut();
   showLogin();
 }
@@ -2732,13 +2871,13 @@ function bindStaticEvents(){
     if(open) $("searchBox").focus();
     else if(state.search){ state.search=""; $("searchBox").value=""; render(); }
   };
-  $("bgmBtn").onclick = toggleBGM;
-  updateBgmBtn();
-  const bgmKick = ()=>{ if(bgmEnabled && !bgmRunning()) startBGM(); };
-  // iOS Safariは touchend/click でないと解錠できない場合があるため全種で試行。
-  // running になれば bgmKick は何もしない（ログイン前でも最初のタップで鳴る）。
-  for(const ev of ["pointerdown","pointerup","touchend","click","keydown"])
-    document.addEventListener(ev, bgmKick, {passive:true});
+  $("myNameSelect").addEventListener("change", e=>{
+    state.myName = e.target.value;
+    store.set("handover-my-name", state.myName);
+    if(state.myName) store.set("handover-author", state.myName);
+    toast(state.myName ? `自分を「${state.myName}」に設定しました` : "自分の設定を外しました");
+    render();
+  });
   document.querySelectorAll("#tabs .tab").forEach(t=>{
     t.onclick = ()=>{ state.tab = t.dataset.tab; render(); };
   });
@@ -2875,7 +3014,6 @@ function bindStaticEvents(){
   // 画面に戻ってきたら最新化（定例の当日生成もここで拾う）
   document.addEventListener("visibilitychange", ()=>{
     if(document.hidden) return;
-    if(bgmEnabled && !bgmRunning()) startBGM(); // 復帰時に再開試行（要タップの場合は次のタップで）
     if($("appView").classList.contains("show")) reloadAll(true);
   });
 }

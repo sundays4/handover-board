@@ -343,3 +343,54 @@ update public.handover_destinations d
   from ranked
  where d.id = ranked.id
    and d.sort_order is distinct from ranked.rn;
+
+-- ============================================================
+-- v2.0 追加分（2026-12-27）
+-- スタッフ一覧（自分選択・各人のページ）を全スタッフ共有で保存。
+-- 簡易TODOは個人用で各端末の localStorage に保存するため、テーブルは作りません。
+-- 既存テーブル・既存データには触れません。
+-- ============================================================
+create table if not exists public.handover_staff (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+-- 初期16名（テーブルが空のときだけ投入。全部削除した後は再投入されません）
+insert into public.handover_staff (name, sort_order)
+select v.name, v.sort_order
+from (values
+  ('川口', 1), ('村中', 2), ('林', 3), ('藤井', 4),
+  ('作下', 5), ('戸田', 6), ('大野', 7), ('内野', 8),
+  ('福山', 9), ('栗原', 10), ('芳', 11), ('米山', 12),
+  ('宝村', 13), ('村山', 14), ('立山', 15), ('松元', 16)
+) as v(name, sort_order)
+where not exists (select 1 from public.handover_staff)
+on conflict (name) do nothing;
+
+alter table public.handover_staff enable row level security;
+
+drop policy if exists "authenticated all" on public.handover_staff;
+create policy "authenticated all" on public.handover_staff
+  for all to authenticated using (true) with check (true);
+
+grant select, insert, update, delete on public.handover_staff to authenticated;
+
+-- リアルタイム反映：スタッフも publication に追加（既に追加済みなら飛ばす）
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['handover_staff'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+exception when others then
+  raise notice 'realtime publication へのスタッフ追加をスキップしました: %', sqlerrm;
+end $$;
