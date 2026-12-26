@@ -201,6 +201,16 @@ body.listDragging{-webkit-user-select:none;user-select:none}
   width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;line-height:1;
   box-shadow:0 8px 24px rgba(0,113,227,.35);display:none;align-items:center;justify-content:center}
 #addBtn:active{transform:scale(.92)}
+/* メール貼り付け取り込み（v3.0〜）：＋ボタンの上に小さく置く */
+#mailAddBtn{position:fixed;right:18px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:40;
+  display:none;align-items:center;gap:5px;padding:9px 14px;border-radius:999px;
+  background:#fff;color:var(--accent);font-size:13px;font-weight:700;
+  border:1px solid rgba(0,113,227,.35);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+#mailAddBtn:active{transform:scale(.95)}
+body.hasSelection #mailAddBtn{bottom:calc(152px + env(safe-area-inset-bottom))}
+#mailPasteText{min-height:190px}
+.mailPrivacyNote{font-size:12.5px;font-weight:600;color:#9a5b00;background:rgba(255,149,0,.12);
+  border-radius:12px;padding:9px 12px;margin-bottom:12px;line-height:1.55}
 .modalBack{position:fixed;inset:0;background:rgba(0,0,0,.32);
   display:none;align-items:flex-end;justify-content:center;z-index:60;opacity:0;transition:opacity .28s}
 .modalBack.show{display:flex;opacity:1}
@@ -430,6 +440,8 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   .moveRow{margin-top:8px}
   .moveRow button{padding:6px 4px;font-size:12px}
   #addBtn{right:16px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px}
+  #mailAddBtn{right:16px;bottom:calc(150px + env(safe-area-inset-bottom));padding:8px 12px;font-size:12.5px}
+  body.hasSelection #mailAddBtn{bottom:calc(212px + env(safe-area-inset-bottom))}
   #selectBar{bottom:calc(76px + env(safe-area-inset-bottom));max-width:96vw;padding:8px 8px 8px 13px;gap:6px}
   #selectBar button{padding:8px 10px;font-size:13px}
   body.hasSelection #addBtn{bottom:calc(146px + env(safe-area-inset-bottom))}
@@ -484,9 +496,10 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.9（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.0（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
+<button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
 
 <div id="selectBar" role="toolbar" aria-label="印刷するカードの選択">
@@ -507,6 +520,21 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   </div>
 </div>
 <div id="printArea" aria-hidden="true"></div>
+
+<div class="modalBack" id="mailModalBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="メールから追加">
+    <h2>メールから追加</h2>
+    <div class="mailPrivacyNote">お客様の個人情報は必要な部分だけにしてください。貼り付けた内容は、そのままカードの下書きになります。</div>
+    <div class="field"><label>メールの件名・本文を貼り付け</label>
+      <textarea id="mailPasteText" placeholder="ここにメールを貼り付けてください"></textarea>
+      <div class="urlHelp">件名が内容の1行目、本文が続きになります。本文中のURLはURL欄へ振り分け、引用・署名・ヘッダーは落とします。保存はされません（下書きを作るだけです）。</div>
+    </div>
+    <div class="modalBtns">
+      <button class="cancelBtn" id="mailCancelBtn">キャンセル</button>
+      <button class="primaryBtn" id="mailDraftBtn">下書きを作る</button>
+    </div>
+  </div>
+</div>
 
 <div class="modalBack" id="cardModalBack">
   <div class="modal" role="dialog" aria-modal="true">
@@ -3089,6 +3117,90 @@ function requestCloseModal(backId){
   return true;
 }
 
+
+/* ---------- メール貼り付け取り込み（v3.0〜） ----------
+   貼り付けたメール文をカード追加フォームの下書きにするだけ。
+   自動保存はしない。宛先・期限・重要・記入者は通常フォームで選ぶ */
+const MAIL_CONTENT_MAX = 2000; // 下書き内容の上限（超えた分は切って明記）
+function parseMailText(raw){
+  const text = String(raw||"").replace(/\r\n?/g,"\n");
+  const lines = text.split("\n");
+  const subjectRe = /^\s*(?:件名|Subject)\s*[:：]\s*(.*)$/i;
+  const headerRe = /^\s*(?:From|To|Cc|Bcc|Date|Sent|Reply-To|送信者|差出人|宛先|送信日時|受信日時|日時|件名|Subject)\s*[:：]/i;
+  const quoteSepRe = /^\s*(?:-{2,}\s*(?:Original Message|元のメッセージ|転送メッセージ|Forwarded message)\s*-{2,}|Begin forwarded message[:：]?)\s*$/i;
+  const sigSepRe = /^\s*(?:--\s?|-{5,}|_{5,}|={5,}|■{2,}.*|―{4,}.*|—{4,}.*)\s*$/;
+  let subject = "";
+  const bodyLines = [];
+  let inSignature = false;
+  for(const line of lines){
+    if(inSignature) break;
+    if(quoteSepRe.test(line)) break; // 元メール引用はここから先を落とす
+    const sm = line.match(subjectRe);
+    if(sm && !subject){ subject = sm[1].trim(); continue; }
+    if(headerRe.test(line)) continue;
+    if(/^\s*>/.test(line)) continue; // 引用行
+    if(/^\s*On .+ wrote:\s*$/.test(line)) continue;
+    if(/^\s*(?:Sent from my|iPhoneから送信|Androidから送信)/i.test(line)) continue;
+    if(sigSepRe.test(line) && (bodyLines.some(l=>l.trim()) || subject)){ inSignature = true; break; }
+    bodyLines.push(line.replace(/\s+$/,""));
+  }
+  // 件名が無ければ最初の非空行を件名として内容の1行目にし、本文からは外す
+  if(!subject){
+    const idx = bodyLines.findIndex(l=>l.trim());
+    if(idx>=0){ subject = bodyLines[idx].trim(); bodyLines.splice(idx,1); }
+  }
+  let body = bodyLines.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+  // 本文中のURLは最大3件をURL欄へ振り分け、本文からは除く。
+  // 4件目以降は本文に残す（自動リンクになるので失わない）
+  const urls = [];
+  const urlRe = /https?:\/\/[^\s<>"'）】」』、。]+/g;
+  body = body.replace(urlRe, m=>{
+    let rawUrl = m, trail = "";
+    while(rawUrl && /[.,;:!?]$/.test(rawUrl)){ trail = rawUrl.slice(-1)+trail; rawUrl = rawUrl.slice(0,-1); }
+    while(rawUrl.endsWith(")") && (rawUrl.split(")").length-1) > (rawUrl.split("(").length-1)){
+      trail = ")"+trail; rawUrl = rawUrl.slice(0,-1);
+    }
+    const u = validHttpUrl(rawUrl);
+    if(!u) return m;
+    if(urls.includes(u)) return trail;
+    if(urls.length >= MAX_URL_ROWS) return m;
+    urls.push(u);
+    return trail;
+  });
+  body = body.split("\n").map(l=>l.replace(/[ \t]{2,}/g," ").replace(/ +([。、,.!?！？])/g,"$1").trimEnd())
+    .join("\n").replace(/\n{3,}/g,"\n\n").trim();
+  let content = [subject, body].filter(Boolean).join("\n");
+  let truncated = false;
+  if(content.length > MAIL_CONTENT_MAX){
+    content = content.slice(0, MAIL_CONTENT_MAX).replace(/\s+$/,"")
+      + "\n…（長いため以下省略）";
+    truncated = true;
+  }
+  return {content, urls, truncated};
+}
+function openMailModal(){
+  $("mailPasteText").value = "";
+  $("mailModalBack").classList.add("show");
+  snapshotForm("mailModalBack");
+  setTimeout(()=>$("mailPasteText").focus(), 60);
+}
+function makeMailDraft(){
+  const raw = $("mailPasteText").value;
+  if(!raw.trim()){ toast("メールを貼り付けてください"); $("mailPasteText").focus(); return; }
+  const draft = parseMailText(raw);
+  if(!draft.content){ toast("内容を取り込めませんでした。貼り付けを確認してください"); return; }
+  closeModalById("mailModalBack");
+  openCardModal(null, null);
+  $("fContent").value = draft.content;
+  editingExtraUrls = setUrlRows("f", {urls:draft.urls});
+  $("fContent").focus();
+  $("fContent").setSelectionRange(0,0);
+  $("fContent").scrollTop = 0;
+  toast(draft.truncated
+    ? "下書きを作りました（長いため途中まで）。宛先・期限など確認して保存してください"
+    : "下書きを作りました。宛先・期限など確認して保存してください");
+}
+
 /* ---------- カードフォーム ---------- */
 function setSeg(segId, attr, value){
   $(segId).querySelectorAll("button").forEach(b=>b.classList.toggle("active", b.dataset[attr]===value));
@@ -3663,12 +3775,14 @@ function showApp(){
   $("loginView").style.display = "none";
   $("appView").classList.add("show");
   $("addBtn").style.display = "flex";
+  $("mailAddBtn").style.display = "flex";
   if(demoMode) $("demoTag").textContent = "（デモモード）";
 }
 function showLogin(){
   $("loginView").style.display = "flex";
   $("appView").classList.remove("show");
   $("addBtn").style.display = "none";
+  $("mailAddBtn").style.display = "none";
   if(demoMode) $("demoNote").style.display = "block";
 }
 async function doLogin(){
@@ -3745,6 +3859,9 @@ function bindStaticEvents(){
     }, 180);
   });
   $("addBtn").onclick = ()=>openCardModal(null, state.tab==="rules" ? "ルール" : null);
+  $("mailAddBtn").onclick = openMailModal;
+  $("mailDraftBtn").onclick = makeMailDraft;
+  $("mailCancelBtn").onclick = ()=>requestCloseModal("mailModalBack");
   $("selectAllBtn").onclick = ()=>{
     document.querySelectorAll("#mainArea [data-card]").forEach(el=>selectedCards.add(el.dataset.card));
     render();
@@ -3808,13 +3925,14 @@ function bindStaticEvents(){
   $("addTemplateBtn").onclick = addTemplate;
   $("newTemplateText").addEventListener("keydown", e=>{ if(e.key==="Enter") addTemplate(); });
   $("templateCloseBtn").onclick = ()=>requestCloseModal("templateModalBack");
-  for(const id of ["cardModalBack","recModalBack","templateModalBack"]){
+  for(const id of ["mailModalBack","cardModalBack","recModalBack","templateModalBack"]){
     $(id).addEventListener("click", e=>{ if(e.target===$(id)) backdropClose(id); });
   }
   $("photoViewer").onclick = e=>{ if(e.target===$("photoViewer")) closePhotoViewer(); };
   document.addEventListener("keydown", e=>{
     if(e.key==="Escape"){
-      if($("templateModalBack").classList.contains("show")) requestCloseModal("templateModalBack");
+      if($("mailModalBack").classList.contains("show")) requestCloseModal("mailModalBack");
+      else if($("templateModalBack").classList.contains("show")) requestCloseModal("templateModalBack");
       else if($("cardModalBack").classList.contains("show")) requestCloseModal("cardModalBack");
       else if($("recModalBack").classList.contains("show")) requestCloseModal("recModalBack");
       closePhotoViewer();
