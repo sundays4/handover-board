@@ -67,10 +67,12 @@ nav.tabs::-webkit-scrollbar{display:none}
 .badge{position:absolute;top:1px;right:1px;z-index:2;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
   background:var(--red);color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center}
 .badge.show{display:inline-flex}
-#destChips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+#destChips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
 #destChips::-webkit-scrollbar{display:none}
-.chip{padding:5px 13px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
-  font-size:13px;color:var(--ink);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 13px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
+  font-size:13px;color:var(--ink);white-space:nowrap;flex:0 0 auto}
+.chipBadge{min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--red);color:#fff;
+  font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .chip.active{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 #colSwitch{display:none;gap:2px;margin-bottom:10px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12)}
 #colSwitch button{flex:1;padding:8px 4px;border-radius:980px;font-weight:600;color:var(--muted);font-size:14px}
@@ -200,8 +202,6 @@ nav.tabs::-webkit-scrollbar{display:none}
   border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
 .aiRule input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent)}
 .aiRule .src{font-size:11.5px;color:var(--muted)}
-.tag.assigneeTag{background:var(--red);color:#fff}
-.tag.assigneeTag.mine{background:var(--accent)}
 .calDue{display:inline-block;font-size:10px;font-weight:700;background:var(--red);color:#fff;
   border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .calDue.doneOnly{background:rgba(120,120,128,.55)}
@@ -245,14 +245,13 @@ nav.tabs::-webkit-scrollbar{display:none}
     <h1>引継ボード</h1>
     <input id="searchBox" type="search" placeholder="検索（カード・完了・ルール）">
     <div class="spacer"></div>
-    <button class="textBtn" id="myNameBtn" title="自分の名前を設定すると、自分が担当の件数がバッジに出ます">担当：未設定</button>
     <button class="iconBtn" id="bgmBtn" title="鳥のさえずりBGM" aria-label="BGM">♪</button>
     <button class="iconBtn" id="reloadBtn" title="再読み込み" aria-label="再読み込み">⟳</button>
     <button class="textBtn" id="logoutBtn">ログアウト</button>
   </header>
 
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="board">ボード<span class="badge" id="assignBadge"></span></button>
+    <button class="tab active" data-tab="board">ボード</button>
     <button class="tab" data-tab="done">完了</button>
     <button class="tab" data-tab="rules">ルール</button>
     <button class="tab" data-tab="recurring">月間表</button>
@@ -261,7 +260,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.2（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.3（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -390,7 +389,6 @@ const store = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 };
-let myName = store.get("handover-myname") || "";
 const DATE_FMT = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"});
 const DATETIME_FMT = new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
 function todayJST(){
@@ -626,7 +624,6 @@ function cardHTML(c, opts={}){
       ${c.category?`<span class="tag">${esc(c.category)}</span>`:""}
       ${c.priority==="urgent"?`<span class="tag urgentTag">緊急</span>`:""}
       ${c.recurring_id?`<span class="tag recurring">定例</span>`:""}
-      ${c.assignee && c.status!=="done" && c.status!=="rule" ? `<span class="tag assigneeTag${myName && c.assignee===myName ? " mine":""}">担当：${esc(c.assignee)}</span>` : ""}
       ${deadlineTag(c)}
     </div>
     <div class="content">${esc(c.content)}</div>
@@ -637,8 +634,15 @@ function cardHTML(c, opts={}){
 }
 function renderDestChips(){
   const names = ["すべて", ...destNames()];
-  $("destChips").innerHTML = names.map(n=>
-    `<button class="chip${state.destFilter===n?" active":""}" data-dest="${esc(n)}">${esc(n)}</button>`).join("");
+  const open = state.cards.filter(c=>["new","todo","doing"].includes(c.status));
+  const countFor = n => n==="すべて" ? open.length
+    : n==="ルール" ? state.cards.filter(c=>c.status==="rule").length
+    : open.filter(c=>c.destination===n).length;
+  $("destChips").innerHTML = names.map(n=>{
+    const cnt = countFor(n);
+    const badge = cnt>0 ? `<span class="chipBadge">${cnt>99?"99+":cnt}</span>` : "";
+    return `<button class="chip${state.destFilter===n?" active":""}" data-dest="${esc(n)}">${esc(n)}${badge}</button>`;
+  }).join("");
   $("destChips").style.display = (state.tab==="board"||state.tab==="done") && !state.search ? "flex" : "none";
 }
 function renderBoard(){
@@ -904,18 +908,6 @@ function renderSearch(){
   return `<div class="panel"><h2>「${esc(state.search)}」の検索結果</h2>
     ${body || `<div class="empty">見つかりませんでした</div>`}</div>`;
 }
-function updateAssignBadge(){
-  const open = state.cards.filter(c=>c.assignee && ["new","todo","doing"].includes(c.status));
-  const n = myName ? open.filter(c=>c.assignee===myName).length : open.length;
-  const b = $("assignBadge");
-  if(b){
-    b.textContent = n > 99 ? "99+" : String(n);
-    b.classList.toggle("show", n>0);
-    b.title = myName ? `あなた（${myName}）が担当の未完了` : "担当が振られた未完了（「担当：未設定」で自分の名前を設定できます）";
-  }
-  const btn = $("myNameBtn");
-  if(btn) btn.textContent = myName ? `担当：${myName}` : "担当：未設定";
-}
 function updateHistoryBadge(){
   const seen = store.get("handover-history-seen") || "";
   const unread = state.history.filter(h=>h.created_at > seen).length;
@@ -937,7 +929,6 @@ function render(){
     if(state.history.length) store.set("handover-history-seen", state.history[0].created_at);
   }
   updateHistoryBadge();
-  updateAssignBadge();
   bindMainEvents();
 }
 
@@ -1188,10 +1179,9 @@ function closeModalById(backId){
   else $(backId).classList.remove("show");
   delete formSnapshots[backId];
 }
-/* 枠外クリック: 入力変更があれば閉じない */
+/* 枠外クリックでは絶対に閉じない（誤タップで入力が消えるため）。閉じるのは×/キャンセル/保存のみ */
 function backdropClose(backId){
-  if(formDirty(backId)){ toast("入力中のため閉じません。保存するか、キャンセルを押してください"); return; }
-  closeModalById(backId);
+  toast("枠外では閉じません。保存するか、キャンセルを押してください");
 }
 /* キャンセル/Escape/シート下引き: 変更があれば確認 */
 function requestCloseModal(backId){
@@ -1699,14 +1689,6 @@ function bindStaticEvents(){
   for(const id of ["cardModalBack","recModalBack"]){
     $(id).addEventListener("click", e=>{ if(e.target===$(id)) backdropClose(id); });
   }
-  $("myNameBtn").onclick = ()=>{
-    const name = prompt("自分の名前を入れてください（担当バッジに使います。空にすると全員の担当件数になります）", myName);
-    if(name===null) return;
-    myName = name.trim();
-    store.set("handover-myname", myName);
-    updateAssignBadge(); render();
-    toast(myName ? `担当バッジは「${myName}」の件数になります` : "担当バッジは全員の担当件数になります");
-  };
   $("photoViewer").onclick = ()=>$("photoViewer").classList.remove("show");
   document.addEventListener("keydown", e=>{
     if(e.key==="Escape"){
@@ -1764,7 +1746,6 @@ function bindStaticEvents(){
 async function init(){
   try{
     bindStaticEvents();
-    updateAssignBadge();
     if(demoMode){ showLogin(); return; }
     if(!window.supabase) throw new Error("通信ライブラリを読み込めませんでした。電波の良い場所で再試行してください。");
     sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY);
