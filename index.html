@@ -272,6 +272,15 @@ body.listDragging{-webkit-user-select:none;user-select:none}
 .archiveToggle{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);
   font-weight:600;margin:0 0 12px;cursor:pointer}
 .archiveToggle input{width:17px;height:17px;accent-color:var(--accent)}
+/* 完了タブの当日分／以前分（v2.9〜）。見出しはボード列に寄せる */
+.doneGroup{background:#eceef1;border:1px solid var(--line);border-radius:var(--radius);
+  padding:12px;margin-top:12px;min-width:0;max-width:100%}
+.doneGroup:first-of-type{margin-top:0}
+.doneGroup h3{font-size:15px;font-weight:700;margin:2px 4px 10px;display:flex;align-items:center;gap:7px}
+.doneGroup h3 .cnt{background:rgba(120,120,128,.16);color:var(--muted);border-radius:999px;
+  padding:0 8px;font-size:12px;font-weight:700}
+.doneGroup .foldSection{margin-top:0}
+.doneGroup .foldHead{background:#fff}
 .snapRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);
   border-radius:14px;padding:9px 13px;margin-bottom:7px}
 .snapRow .grow{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
@@ -475,7 +484,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.8（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.9（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -691,9 +700,10 @@ const selectedCards = new Set(); // 印刷用チェック選択（再描画・�
 let aiPreview = null;        // AI整理の提案（承認前）
 let calCursor = null;        // カレンダー表示月 {y,m}
 let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
-/* 月間表の管理セクション開閉（v2.8〜）。基本は畳み、開いた状態は
-   タブ移動・再描画でも保持する（セッション内のみ、端末保存はしない） */
-const openSections = {recurring:false, destinations:false, categories:false};
+/* 折りたたみセクション開閉（v2.8〜月間表の管理、v2.9〜完了の以前分）。
+   基本は畳み、開いた状態はタブ移動・再描画でも保持する
+   （セッション内のみ、端末保存はしない） */
+const openSections = {recurring:false, destinations:false, categories:false, donePrevious:false};
 const photoUrlCache = {};    // Storageパス -> {url, at}（50分で再取得）      // 編集中カード（新規は null）
 let editingPhotos = [];      // 編集中の写真 data URL 配列
 let editingExtraUrls = [];   // 旧データの4件目以降URL（編集保存でも失わないよう保持）
@@ -855,7 +865,8 @@ const DATETIME_FMT = new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",mont
 function todayJST(){
   return DATE_FMT.format(new Date()); // YYYY-MM-DD（日本時間）
 }
-function weekdayOf(dateStr){ return new Date(dateStr+"T00:00:00+09:00").getDay(); }
+/* YYYY-MM-DD の曜日。端末のタイムゾーンに左右されないようUTC正午で判定する */
+function weekdayOf(dateStr){ return new Date(dateStr+"T12:00:00Z").getUTCDay(); }
 function fmtDateTime(iso){
   const d = new Date(iso);
   return DATETIME_FMT.format(d);
@@ -1405,6 +1416,17 @@ function isArchivedDone(c){
   const t = new Date(c.updated_at || c.created_at).getTime();
   return !isNaN(t) && Date.now() - t > DONE_ARCHIVE_MS;
 }
+/* 完了タブの当日分／以前分（v2.9〜）：完了日時（updated_at）の
+   日本時間の日付で判定する。表示時の判定なので、日付が変われば
+   当日分は自動的に以前分へ流れる（データ移動はしない）。
+   完了日時が無い・読めない古いカードは以前分へ入れる */
+function completedDateJST(c){
+  const d = new Date(c.updated_at || "");
+  return isNaN(d) ? "" : DATE_FMT.format(d);
+}
+function isTodayDone(c, today){
+  return c.status==="done" && completedDateJST(c) === (today || todayJST());
+}
 function isDataPhoto(p){ return typeof p==="string" && p.startsWith("data:"); }
 function photoSrc(p){
   if(isDataPhoto(p)) return p;
@@ -1598,11 +1620,30 @@ function renderDone(){
   const archivedTotal = state.archivedLoaded ? archived.length
     : (typeof state.archivedCount==="number" ? state.archivedCount : archived.length);
   const list = state.showArchivedDone ? all : all.filter(c=>!isArchivedDone(c));
+  /* 当日分／以前分（v2.9〜）：完了日が今日（日本時間）かどうかで分ける。
+     アーカイブ分は以前分の中に入り、表示切替は従来どおり。
+     以前分は基本畳みで、開いているときだけカードを描画する（軽さ優先） */
+  const today = todayJST();
+  const todayList = list.filter(c=>isTodayDone(c, today));
+  const prevList = list.filter(c=>!isTodayDone(c, today));
+  const todayLabel = `${Number(today.slice(5,7))}/${Number(today.slice(8,10))}（${WEEKDAYS[weekdayOf(today)]}）`;
+  const prevBody = prevList.length
+    ? `<div class="listGrid">${prevList.map(c=>cardHTML(c)).join("")}</div>`
+    : `<div class="empty">${(!state.showArchivedDone && archivedTotal)
+        ? "直近分はありません（アーカイブにあります。上のチェックで表示できます）"
+        : "以前分の完了はありません"}</div>`;
   return `<div class="panel"><h2>完了（${list.length}件）</h2>
     <label class="archiveToggle"><input type="checkbox" id="archiveToggle" ${state.showArchivedDone?"checked":""}>
       アーカイブも表示（完了から3日より前 ${archivedTotal}件）</label>
-    ${list.length ? `<div class="listGrid">${list.map(c=>cardHTML(c)).join("")}</div>`
-                   : `<div class="empty">${archivedTotal ? "直近3日の完了はありません（アーカイブにあります）" : "完了した引き継ぎはまだありません"}</div>`}
+    <section class="doneGroup">
+      <h3>当日分（${todayLabel}）<span class="cnt">${todayList.length}</span></h3>
+      ${todayList.length ? `<div class="listGrid">${todayList.map(c=>cardHTML(c)).join("")}</div>`
+                         : `<div class="empty">今日完了した引き継ぎはありません</div>`}
+    </section>
+    <section class="doneGroup">
+      ${foldSection("donePrevious", "以前分", prevList.length,
+                    openSections.donePrevious ? prevBody : "")}
+    </section>
   </div>`;
 }
 function renderRules(){
@@ -1787,7 +1828,6 @@ function renderCalendar(){
           ${recUrlsHTML(r)}
         </div><button class="miniBtn" data-edit-rec="${r.id}">編集</button></div>`).join("")
         : `<div class="empty">この日の定例はありません</div>`}
-      <div class="inlineForm"><button class="primaryBtn" data-add-rec-on="${calSelected}">＋ この日に定例を追加</button></div>
       <h3 style="margin-top:16px">${selLabel}が期限の引継ぎ（${selCards.length}件）</h3>
       ${selCards.length ? selCards.map(c=>cardHTML(c)).join("")
         : `<div class="empty">この日が期限の引継ぎはありません</div>`}
@@ -2559,7 +2599,8 @@ function bindMainEvents(){
   const archTgl = $("archiveToggle");
   if(archTgl) archTgl.onchange = async ()=>{
     state.showArchivedDone = archTgl.checked;
-    if(state.showArchivedDone) await loadArchivedCards();
+    // アーカイブは以前分の中に入るので、表示したら以前分も開く
+    if(state.showArchivedDone){ openSections.donePrevious = true; await loadArchivedCards(); }
     render();
   };
   area.querySelectorAll("[data-snap-download]").forEach(btn=>{
@@ -2692,11 +2733,15 @@ function bindMainEvents(){
       }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
     }, "もう一度押すと項目を削除します。中のルールは未分類に戻ります");
   });
-  // 月間表の折りたたみ（v2.8〜）：再描画せずその場で開閉し、状態はセッション内保持
+  // 折りたたみ（v2.8〜月間表、v2.9〜完了の以前分）：
+  // 基本は再描画せずその場で開閉し、状態はセッション内保持。
+  // 完了の以前分だけは、畳んでいる間カード自体を描画していないため
+  // 開閉時に描き直す（件数が多いときの軽さ優先）
   area.querySelectorAll("[data-fold-toggle]").forEach(btn=>{
     btn.onclick = ()=>{
       const key = btn.dataset.foldToggle;
       openSections[key] = !openSections[key];
+      if(key==="donePrevious"){ render(); return; }
       btn.setAttribute("aria-expanded", String(openSections[key]));
       const body = area.querySelector(`[data-fold-body="${key}"]`);
       if(body) body.hidden = !openSections[key];
@@ -2721,9 +2766,6 @@ function bindMainEvents(){
   });
   area.querySelectorAll("[data-cal-day]").forEach(btn=>{
     btn.onclick = ()=>{ calSelected = btn.dataset.calDay; render(); };
-  });
-  area.querySelectorAll("[data-add-rec-on]").forEach(btn=>{
-    btn.onclick = ()=>openRecModal(null, btn.dataset.addRecOn);
   });
   area.querySelectorAll("[data-add-card-on]").forEach(btn=>{
     btn.onclick = ()=>openCardModal(null, null, btn.dataset.addCardOn);
@@ -3293,18 +3335,16 @@ function toggleRecFields(){
   $("rWeekdayField").style.display = r==="weekly" ? "block" : "none";
   $("rDayField").style.display = r==="monthly" ? "block" : "none";
 }
-function openRecModal(rec, presetDate){
+function openRecModal(rec){
   editingRec = rec || null;
   $("recModalTitle").textContent = rec ? "定例を編集" : "定例を追加";
   $("rContent").value = rec ? displayContent(rec) : "";
   editingRecExtraUrls = setUrlRows("r", rec);
   fillCategorySelect($("rCategory"), rec ? (rec.category||"") : "");
   $("rAssignee").value = rec ? (rec.assignee||"") : "";
-  setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : (presetDate ? "monthly" : "weekly"));
-  $("rWeekday").value = rec && rec.weekday!=null ? String(rec.weekday)
-    : (presetDate ? String(weekdayOf(presetDate)) : "3");
-  $("rDayOfMonth").value = rec && rec.day_of_month ? rec.day_of_month
-    : (presetDate ? Number(presetDate.slice(8,10)) : 1);
+  setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : "weekly");
+  $("rWeekday").value = rec && rec.weekday!=null ? String(rec.weekday) : "3";
+  $("rDayOfMonth").value = rec && rec.day_of_month ? rec.day_of_month : 1;
   setSeg("rPrioritySeg","p", rec ? rec.priority : "normal");
   $("recDeleteBtn").style.display = rec ? "block" : "none";
   disarmDeleteButton($("recDeleteBtn"));
