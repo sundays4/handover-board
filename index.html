@@ -135,9 +135,19 @@ nav.tabs::-webkit-scrollbar{display:none}
 .recRow .when{font-weight:700;color:var(--accent);font-size:13px}
 .histRow{font-size:13.5px}
 .histRow time{color:var(--muted);font-size:12px;display:block}
+.destList{position:relative}
 .destRow{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
-  border-radius:14px;padding:9px 13px;margin-bottom:7px}
+  border-radius:14px;padding:9px 13px;margin-bottom:7px;will-change:transform}
 .destRow .grow{flex:1;font-weight:600}
+.dragHandle{flex:none;width:34px;height:34px;margin:-6px 0 -6px -6px;display:flex;align-items:center;justify-content:center;
+  font-size:17px;color:var(--muted);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:transparent;border-radius:10px}
+.dragHandle:active{cursor:grabbing;background:rgba(0,113,227,.08);color:var(--accent)}
+.destRow.dragging{position:relative;z-index:6;border-color:rgba(0,113,227,.45);
+  box-shadow:0 14px 34px rgba(0,0,0,.18),0 3px 10px rgba(0,0,0,.12)}
+.destRow.settling{transition:transform .38s var(--spring)}
+.destRow.shifting{transition:transform .3s var(--spring)}
+body.destDragging{-webkit-user-select:none;user-select:none}
 .fixedNote{font-size:12px;color:var(--muted)}
 #addBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;
   width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;line-height:1;
@@ -348,7 +358,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.6（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.7（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -636,6 +646,7 @@ async function dbLoadAll(){
   ]);
   for(const r of [cards,dests,cats,recs,hist]) if(r.error) throw r.error;
   state.cards = cards.data; state.destinations = dests.data;
+  applyDestinationOrderFallback();
   state.ruleCategories = cats.data; state.recurring = recs.data; state.history = hist.data;
   await loadTemplates();
 }
@@ -1084,12 +1095,15 @@ function renderRecurring(){
     : `<div class="empty">定例はまだありません</div>`;
   html += `<div class="inlineForm"><button class="primaryBtn" id="addRecBtn">＋ 定例を追加</button></div>`;
 
-  html += `<h3>宛先の管理</h3>`;
-  html += state.destinations.map(d=>`<div class="destRow">
+  html += `<h3>宛先の管理</h3>
+    <div class="fixedNote">≡ を掴んでドラッグすると並び替えできます。宛先チップと入力フォームの表示順に反映されます。</div>
+    <div style="height:8px"></div>`;
+  html += `<div class="destList" id="destList">` + state.destinations.map(d=>`<div class="destRow" data-dest-row="${d.id}">
+      <span class="dragHandle" data-drag-dest="${d.id}" role="button" aria-label="${esc(d.name)}をドラッグして並び替え" title="ドラッグして並び替え">≡</span>
       <span class="grow">${esc(d.name)}</span>
       ${d.is_fixed ? `<span class="fixedNote">固定（削除できません）</span>`
                    : `<button class="miniBtn danger" data-delete-dest="${d.id}">削除</button>`}
-    </div>`).join("");
+    </div>`).join("") + `</div>`;
   html += `<div class="inlineForm">
       <input id="newDestName" placeholder="新しい宛先（例：清掃・経理）">
       <button class="primaryBtn" id="addDestBtn">追加</button>
@@ -1549,7 +1563,8 @@ function bindMainEvents(){
       }catch(e){ toast("変更に失敗しました：" + (e.message||e)); }
     };
   });
-  // 宛先
+  // 宛先（ドラッグ並び替え含む）
+  bindDestinationDrag(area);
   const addDest = $("addDestBtn");
   if(addDest) addDest.onclick = async ()=>{
     const name = $("newDestName").value.trim();
@@ -1577,6 +1592,114 @@ function bindMainEvents(){
         render(); toast("宛先を削除しました");
       }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
     };
+  });
+}
+
+/* ---------- 宛先のドラッグ並び替え ---------- */
+const DEST_ORDER_FALLBACK_KEY = "handover-dest-order-fallback";
+/* 並び順の保存。全スタッフ共有（handover_destinations.sort_order）。
+   列が無い等の失敗時は、この端末のlocalStorageに順序を残して表示に反映する */
+async function saveDestinationOrder(){
+  state.destinations.forEach((d,i)=>{ d.sort_order = i+1; });
+  if(demoMode){
+    demoDB.destinations = state.destinations.map(d=>({...d}));
+    demoSave(demoDB);
+    return;
+  }
+  try{
+    const results = await Promise.all(state.destinations.map(d=>
+      sb.from(TABLES.destinations).update({sort_order:d.sort_order}).eq("id", d.id)));
+    const err = results.find(r=>r.error);
+    if(err) throw err.error;
+    store.set(DEST_ORDER_FALLBACK_KEY, "");
+  }catch(e){
+    console.error("宛先の並び順の保存失敗（この端末のみ反映）", e);
+    store.set(DEST_ORDER_FALLBACK_KEY, JSON.stringify(state.destinations.map(d=>d.name)));
+    toast("並び順を共有保存できませんでした。この端末だけに反映します");
+  }
+}
+/* 保存に失敗していた端末では、読み込み時にlocalStorageの順序を当てる */
+function applyDestinationOrderFallback(){
+  try{
+    const raw = store.get(DEST_ORDER_FALLBACK_KEY);
+    if(!raw) return;
+    const names = JSON.parse(raw);
+    if(!Array.isArray(names) || !names.length) return;
+    const rank = n => { const i = names.indexOf(n); return i<0 ? names.length : i; };
+    state.destinations = [...state.destinations].sort((a,b)=>rank(a.name)-rank(b.name));
+  }catch(e){}
+}
+async function reorderDestinations(from, to){
+  if(from===to || from<0 || to<0) return false;
+  const list = [...state.destinations];
+  const [moved] = list.splice(from,1);
+  list.splice(to,0,moved);
+  state.destinations = list;
+  await saveDestinationOrder();
+  await addHistory("宛先", `宛先「${moved.name}」を${to+1}番目に移動しました`);
+  render();
+  toast(`宛先「${moved.name}」を移動しました`);
+  return true;
+}
+/* ≡ハンドルを掴んでドラッグ。掴んだ行は指に1:1追従し、他の行は滑らかに避け、
+   離したらバネで収まる（apple-design原則）。ハンドル以外は通常スクロール */
+function bindDestinationDrag(area){
+  const listEl = area.querySelector("#destList");
+  if(!listEl) return;
+  listEl.querySelectorAll("[data-drag-dest]").forEach(handle=>{
+    handle.addEventListener("pointerdown", ev=>{
+      if(ev.button != null && ev.button !== 0) return;
+      const rows = [...listEl.querySelectorAll("[data-dest-row]")];
+      const row = handle.closest("[data-dest-row]");
+      const from = rows.indexOf(row);
+      if(from < 0 || rows.length < 2) return;
+      ev.preventDefault();
+      try{ handle.setPointerCapture(ev.pointerId); }catch(e){}
+      const rects = rows.map(r=>r.getBoundingClientRect());
+      const step = rows.length > 1 ? (rects[1].top - rects[0].top) : rects[0].height + 7;
+      const startY = ev.clientY;
+      let to = from, dy = 0, lastY = ev.clientY, lastT = performance.now(), velocity = 0;
+      document.body.classList.add("destDragging");
+      rows.forEach(r=>{ if(r!==row) r.classList.add("shifting"); });
+      row.classList.add("dragging");
+      row.style.transform = "translateY(0px) scale(1.02)";
+      const onMove = e2=>{
+        dy = e2.clientY - startY;
+        const now = performance.now();
+        if(now > lastT) velocity = (e2.clientY - lastY) / (now - lastT) * 1000;
+        lastY = e2.clientY; lastT = now;
+        row.style.transform = `translateY(${dy}px) scale(1.02)`;
+        to = Math.max(0, Math.min(rows.length-1, from + Math.round(dy/step)));
+        rows.forEach((r,i)=>{
+          if(r===row) return;
+          let shift = 0;
+          if(from < to && i > from && i <= to) shift = -step;
+          else if(to < from && i >= to && i < from) shift = step;
+          r.style.transform = shift ? `translateY(${shift}px)` : "";
+        });
+      };
+      const finish = async cancelled=>{
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onCancel);
+        document.body.classList.remove("destDragging");
+        const target = cancelled ? from : to;
+        // 勢いを少しだけ先読みして、バネで収める
+        row.classList.add("settling");
+        row.style.transform = `translateY(${(target-from)*step}px) scale(1)`;
+        const settleMs = reducedMotion() ? 0 : 200;
+        setTimeout(async ()=>{
+          rows.forEach(r=>{ r.classList.remove("shifting","dragging","settling"); r.style.transform=""; });
+          if(target !== from) await reorderDestinations(from, target);
+          else render();
+        }, settleMs);
+      };
+      const onUp = ()=>finish(false);
+      const onCancel = ()=>finish(true);
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onCancel);
+    });
   });
 }
 

@@ -325,3 +325,21 @@ begin
 exception when others then
   raise notice 'realtime publication への定型文追加をスキップしました: %', sqlerrm;
 end $$;
+
+-- ============================================================
+-- v1.7 追加分（2026-12-27）宛先のドラッグ並び替え
+-- sort_order 列は初期スキーマからありますが、念のため追加と
+-- 未設定（0や重複）の行への現在順での初期値投入を行います。冪等です。
+-- ============================================================
+alter table public.handover_destinations
+  add column if not exists sort_order integer not null default 0;
+
+with ranked as (
+  select id, row_number() over (order by sort_order, created_at, name) as rn
+  from public.handover_destinations
+)
+update public.handover_destinations d
+   set sort_order = ranked.rn
+  from ranked
+ where d.id = ranked.id
+   and d.sort_order is distinct from ranked.rn;
