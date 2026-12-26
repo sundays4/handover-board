@@ -122,8 +122,11 @@ nav.tabs::-webkit-scrollbar{display:none}
 .ruleCatHead{display:flex;align-items:center;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
 .ruleCatHead:first-child{margin-top:2px}
 .ruleCatHead .name{font-weight:700;font-size:15px}
-.miniBtn{padding:4px 11px;border-radius:980px;background:rgba(0,113,227,.08);font-size:12px;color:var(--accent);font-weight:600}
+.miniBtn{padding:4px 11px;border-radius:980px;background:rgba(0,113,227,.08);font-size:12px;color:var(--accent);font-weight:600;
+  transition:transform .08s ease,background .08s ease;-webkit-tap-highlight-color:transparent}
+.miniBtn:active{transform:scale(.92);background:rgba(0,113,227,.20)}
 .miniBtn.danger{color:var(--red);background:rgba(215,0,21,.07)}
+.miniBtn.danger:active{background:rgba(215,0,21,.22)}
 .inlineForm{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .inlineForm input{flex:1;min-width:160px;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:15px}
 .primaryBtn{padding:10px 20px;border-radius:980px;background:var(--accent);color:#fff;font-weight:600}
@@ -137,16 +140,16 @@ nav.tabs::-webkit-scrollbar{display:none}
 .histRow time{color:var(--muted);font-size:12px;display:block}
 .destList{position:relative}
 .destRow{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
-  border-radius:14px;padding:9px 13px;margin-bottom:7px;will-change:transform}
+  border-radius:14px;padding:9px 13px;margin-bottom:7px}
 .destRow .grow{flex:1;font-weight:600}
 .dragHandle{flex:none;width:34px;height:34px;margin:-6px 0 -6px -6px;display:flex;align-items:center;justify-content:center;
   font-size:17px;color:var(--muted);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
   -webkit-tap-highlight-color:transparent;border-radius:10px}
 .dragHandle:active{cursor:grabbing;background:rgba(0,113,227,.08);color:var(--accent)}
-.destRow.dragging{position:relative;z-index:6;border-color:rgba(0,113,227,.45);
+.destRow.dragging{position:relative;z-index:6;will-change:transform;border-color:rgba(0,113,227,.45);
   box-shadow:0 14px 34px rgba(0,0,0,.18),0 3px 10px rgba(0,0,0,.12)}
-.destRow.settling{transition:transform .38s var(--spring)}
-.destRow.shifting{transition:transform .3s var(--spring)}
+.destRow.settling{transition:transform .22s var(--spring)}
+.destRow.shifting{transition:transform .22s var(--spring)}
 body.destDragging{-webkit-user-select:none;user-select:none}
 .fixedNote{font-size:12px;color:var(--muted)}
 #addBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;
@@ -417,7 +420,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.8（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.9（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -1749,31 +1752,48 @@ function bindMainEvents(){
   // 宛先（ドラッグ並び替え含む）
   bindDestinationDrag(area);
   const addDest = $("addDestBtn");
-  if(addDest) addDest.onclick = async ()=>{
+  if(addDest) addDest.onclick = ()=>{
     const name = $("newDestName").value.trim();
     if(!name){ toast("宛先名を入れてください"); return; }
     if(destNames().includes(name)){ toast("同じ宛先が既にあります"); return; }
-    try{
-      const maxOrder = Math.max(0, ...state.destinations.map(d=>d.sort_order||0));
-      const row = await dbInsert("destinations",
-        {id:uid(), name, sort_order:maxOrder+1, is_fixed:false, created_at:new Date().toISOString()});
-      state.destinations.push(row);
-      await addHistory("宛先", `宛先「${name}」を追加しました`);
-      render(); toast("宛先を追加しました");
-    }catch(e){ toast("追加に失敗しました：" + (e.message||e)); }
+    // 楽観更新：通信完了を待たず即座に画面へ出す。失敗時のみ戻す
+    const maxOrder = Math.max(0, ...state.destinations.map(d=>d.sort_order||0));
+    const row = {id:uid(), name, sort_order:maxOrder+1, is_fixed:false, created_at:new Date().toISOString()};
+    state.destinations.push(row);
+    render(); toast("宛先を追加しました");
+    beginDestMutation();
+    dbInsert("destinations", row)
+      .then(saved=>{ replaceInState("destinations", saved); addHistory("宛先", `宛先「${name}」を追加しました`); })
+      .catch(e=>{
+        console.error(e);
+        state.destinations = state.destinations.filter(d=>d.id!==row.id);
+        render(); toast("追加に失敗しました：" + (e.message||e));
+      })
+      .finally(endDestMutation);
   };
   area.querySelectorAll("[data-delete-dest]").forEach(btn=>{
-    btn.onclick = async ()=>{
+    btn.onclick = ()=>{
       const dest = state.destinations.find(d=>d.id===btn.dataset.deleteDest);
+      if(!dest) return; // 連打・削除済み
       if(dest.is_fixed){ toast("「ルール」は削除できません"); return; }
       if(!confirm(`宛先「${dest.name}」を削除しますか？\n既にあるカードの表示は残ります。`)) return;
-      try{
-        await dbDelete("destinations", dest.id);
-        state.destinations = state.destinations.filter(d=>d.id!==dest.id);
-        if(state.destFilter===dest.name) state.destFilter="すべて";
-        await addHistory("宛先", `宛先「${dest.name}」を削除しました`);
-        render(); toast("宛先を削除しました");
-      }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
+      // 楽観更新：確認後は通信完了を待たず即座に画面から消す。失敗時のみ戻す
+      const idx = state.destinations.indexOf(dest);
+      const prevFilter = state.destFilter;
+      state.destinations = state.destinations.filter(d=>d.id!==dest.id);
+      if(state.destFilter===dest.name) state.destFilter="すべて";
+      render(); toast("宛先を削除しました");
+      beginDestMutation();
+      dbDelete("destinations", dest.id)
+        .then(()=>{ addHistory("宛先", `宛先「${dest.name}」を削除しました`); })
+        .catch(e=>{
+          console.error(e);
+          if(!state.destinations.some(d=>d.id===dest.id))
+            state.destinations.splice(Math.min(idx, state.destinations.length), 0, dest);
+          state.destFilter = prevFilter;
+          render(); toast("削除に失敗しました：" + (e.message||e));
+        })
+        .finally(endDestMutation);
     };
   });
 }
@@ -1782,24 +1802,34 @@ function bindMainEvents(){
 const DEST_ORDER_FALLBACK_KEY = "handover-dest-order-fallback";
 /* 並び順の保存。全スタッフ共有（handover_destinations.sort_order）。
    列が無い等の失敗時は、この端末のlocalStorageに順序を残して表示に反映する */
-async function saveDestinationOrder(){
-  state.destinations.forEach((d,i)=>{ d.sort_order = i+1; });
+/* ドラッグ中・宛先の保存中はRealtime再描画を止め、終わってからまとめて反映する
+   （途中で再描画されると掴んでいる行が消え、保存前の古い順序に戻って見えるため） */
+let destDragActive = false;
+let destMutationDepth = 0;
+let realtimeDeferred = false;
+function beginDestMutation(){ destMutationDepth++; }
+function endDestMutation(){
+  destMutationDepth = Math.max(0, destMutationDepth-1);
+  flushRealtimeDeferred();
+}
+function flushRealtimeDeferred(){
+  if(destDragActive || destMutationDepth > 0 || !realtimeDeferred) return;
+  realtimeDeferred = false;
+  scheduleRealtimeReload();
+}
+/* 並び順の保存（離した時に1回だけ、順序が変わった行だけ更新）。
+   画面は呼び出し側で即時反映済み。失敗したら呼び出し側が元の順序へ戻す */
+async function saveDestinationOrder(changed){
   if(demoMode){
     demoDB.destinations = state.destinations.map(d=>({...d}));
     demoSave(demoDB);
     return;
   }
-  try{
-    const results = await Promise.all(state.destinations.map(d=>
-      sb.from(TABLES.destinations).update({sort_order:d.sort_order}).eq("id", d.id)));
-    const err = results.find(r=>r.error);
-    if(err) throw err.error;
-    store.set(DEST_ORDER_FALLBACK_KEY, "");
-  }catch(e){
-    console.error("宛先の並び順の保存失敗（この端末のみ反映）", e);
-    store.set(DEST_ORDER_FALLBACK_KEY, JSON.stringify(state.destinations.map(d=>d.name)));
-    toast("並び順を共有保存できませんでした。この端末だけに反映します");
-  }
+  const results = await Promise.all(changed.map(d=>
+    sb.from(TABLES.destinations).update({sort_order:d.sort_order}).eq("id", d.id)));
+  const err = results.find(r=>r.error);
+  if(err) throw err.error;
+  store.set(DEST_ORDER_FALLBACK_KEY, "");
 }
 /* 保存に失敗していた端末では、読み込み時にlocalStorageの順序を当てる */
 function applyDestinationOrderFallback(){
@@ -1812,70 +1842,115 @@ function applyDestinationOrderFallback(){
     state.destinations = [...state.destinations].sort((a,b)=>rank(a.name)-rank(b.name));
   }catch(e){}
 }
-async function reorderDestinations(from, to){
+/* 楽観更新：即座に並び替えて描画し、保存は裏で行う。失敗時のみ元の順序へ戻す */
+function reorderDestinations(from, to){
   if(from===to || from<0 || to<0) return false;
-  const list = [...state.destinations];
+  const prev = state.destinations;
+  const list = [...prev];
   const [moved] = list.splice(from,1);
   list.splice(to,0,moved);
+  const changed = [];
+  list.forEach((d,i)=>{
+    if(d.sort_order !== i+1){ d.sort_order = i+1; changed.push(d); }
+  });
   state.destinations = list;
-  await saveDestinationOrder();
-  await addHistory("宛先", `宛先「${moved.name}」を${to+1}番目に移動しました`);
   render();
   toast(`宛先「${moved.name}」を移動しました`);
+  beginDestMutation();
+  saveDestinationOrder(changed)
+    .then(()=>{ addHistory("宛先", `宛先「${moved.name}」を${to+1}番目に移動しました`); })
+    .catch(e=>{
+      console.error("宛先の並び順の保存失敗", e);
+      prev.forEach((d,i)=>{ d.sort_order = i+1; });
+      state.destinations = prev;
+      render();
+      toast("並び順の保存に失敗しました。元の順序に戻しました");
+    })
+    .finally(endDestMutation);
   return true;
 }
-/* ≡ハンドルを掴んでドラッグ。掴んだ行は指に1:1追従し、他の行は滑らかに避け、
-   離したらバネで収まる（apple-design原則）。ハンドル以外は通常スクロール */
+/* 収束アニメーション中に次のドラッグが始まったら、保留中の並び替えを先に確定させる */
+let pendingDestSettle = null;
+function flushPendingDestSettle(){
+  if(!pendingDestSettle) return;
+  const p = pendingDestSettle; pendingDestSettle = null;
+  clearTimeout(p.timer);
+  p.apply();
+}
+/* ≡ハンドルを掴んでドラッグ。掴んだ行はtransformのみで指に1:1追従し、
+   他の行の避けもtransformのみ（位置が変わる時だけ書き換え）。
+   pointermoveはrequestAnimationFrameで間引く。ハンドル以外は通常スクロール */
 function bindDestinationDrag(area){
   const listEl = area.querySelector("#destList");
   if(!listEl) return;
   listEl.querySelectorAll("[data-drag-dest]").forEach(handle=>{
     handle.addEventListener("pointerdown", ev=>{
       if(ev.button != null && ev.button !== 0) return;
+      flushPendingDestSettle(); // 前回の収束が残っていたら確定してから掴む（割り込み可能）
       const rows = [...listEl.querySelectorAll("[data-dest-row]")];
       const row = handle.closest("[data-dest-row]");
       const from = rows.indexOf(row);
       if(from < 0 || rows.length < 2) return;
       ev.preventDefault();
       try{ handle.setPointerCapture(ev.pointerId); }catch(e){}
+      // レイアウト計測は掴んだ瞬間に1回だけ
       const rects = rows.map(r=>r.getBoundingClientRect());
-      const step = rows.length > 1 ? (rects[1].top - rects[0].top) : rects[0].height + 7;
+      const step = (rects[rects.length-1].top - rects[0].top) / (rows.length - 1);
+      const shiftPx = rects[from].height + 7; // 行の高さ＋margin
       const startY = ev.clientY;
-      let to = from, dy = 0, lastY = ev.clientY, lastT = performance.now(), velocity = 0;
+      let to = from, latestY = ev.clientY, rafId = 0, finished = false;
+      const appliedShift = rows.map(()=>0);
+      destDragActive = true;
       document.body.classList.add("destDragging");
       rows.forEach(r=>{ if(r!==row) r.classList.add("shifting"); });
       row.classList.add("dragging");
-      row.style.transform = "translateY(0px) scale(1.02)";
-      const onMove = e2=>{
-        dy = e2.clientY - startY;
-        const now = performance.now();
-        if(now > lastT) velocity = (e2.clientY - lastY) / (now - lastT) * 1000;
-        lastY = e2.clientY; lastT = now;
-        row.style.transform = `translateY(${dy}px) scale(1.02)`;
-        to = Math.max(0, Math.min(rows.length-1, from + Math.round(dy/step)));
+      row.style.transform = "translate3d(0,0,0) scale(1.02)";
+      const paint = ()=>{
+        rafId = 0;
+        const dy = latestY - startY;
+        row.style.transform = `translate3d(0,${dy}px,0) scale(1.02)`;
+        const nextTo = Math.max(0, Math.min(rows.length-1, from + Math.round(dy/step)));
+        if(nextTo === to) return; // 挿入位置が変わった時だけ他行を動かす
+        to = nextTo;
         rows.forEach((r,i)=>{
           if(r===row) return;
           let shift = 0;
-          if(from < to && i > from && i <= to) shift = -step;
-          else if(to < from && i >= to && i < from) shift = step;
-          r.style.transform = shift ? `translateY(${shift}px)` : "";
+          if(from < to && i > from && i <= to) shift = -shiftPx;
+          else if(to < from && i >= to && i < from) shift = shiftPx;
+          if(appliedShift[i] !== shift){
+            appliedShift[i] = shift;
+            r.style.transform = shift ? `translate3d(0,${shift}px,0)` : "";
+          }
         });
       };
-      const finish = async cancelled=>{
+      const onMove = e2=>{
+        latestY = e2.clientY;
+        if(!rafId) rafId = requestAnimationFrame(paint);
+      };
+      const finish = cancelled=>{
+        if(finished) return;
+        finished = true;
         handle.removeEventListener("pointermove", onMove);
         handle.removeEventListener("pointerup", onUp);
         handle.removeEventListener("pointercancel", onCancel);
+        if(rafId){ cancelAnimationFrame(rafId); rafId = 0; }
         document.body.classList.remove("destDragging");
         const target = cancelled ? from : to;
-        // 勢いを少しだけ先読みして、バネで収める
+        const apply = ()=>{
+          destDragActive = false;
+          if(target !== from){
+            reorderDestinations(from, target); // 即時描画＋裏で保存
+          }else{
+            rows.forEach(r=>{ r.classList.remove("shifting","dragging","settling"); r.style.transform=""; });
+          }
+          flushRealtimeDeferred();
+        };
+        if(target === from || reducedMotion()){ apply(); return; }
+        // バネで収めてから確定（次のドラッグで割り込まれたら即確定）
         row.classList.add("settling");
-        row.style.transform = `translateY(${(target-from)*step}px) scale(1)`;
-        const settleMs = reducedMotion() ? 0 : 200;
-        setTimeout(async ()=>{
-          rows.forEach(r=>{ r.classList.remove("shifting","dragging","settling"); r.style.transform=""; });
-          if(target !== from) await reorderDestinations(from, target);
-          else render();
-        }, settleMs);
+        row.style.transform = `translate3d(0,${(target-from)*step}px,0) scale(1)`;
+        const timer = setTimeout(()=>{ pendingDestSettle = null; apply(); }, 180);
+        pendingDestSettle = {timer, apply};
       };
       const onUp = ()=>finish(false);
       const onCancel = ()=>finish(true);
@@ -2590,8 +2665,10 @@ function toggleBGM(){
 let realtimeChannel = null;
 let realtimeTimer = null;
 function scheduleRealtimeReload(){
+  if(destDragActive || destMutationDepth > 0){ realtimeDeferred = true; return; }
   clearTimeout(realtimeTimer);
   realtimeTimer = setTimeout(()=>{
+    if(destDragActive || destMutationDepth > 0){ realtimeDeferred = true; return; }
     const modalOpen = document.querySelector(".modalBack.show");
     const ae = document.activeElement;
     const typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id!=="searchBox";
