@@ -3,165 +3,216 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>シフト引き継ぎボード｜ホテルサンデイズ奄美</title>
+<title>引継ボード｜ホテルサンデイズ奄美</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#eaf4fb">
+<meta name="theme-color" content="#f5f5f7">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
-  --navy:#163a63; --blue:#2f7fb8; --sky:#7ec4eb; --bg:#eaf4fb;
-  --card:#ffffff; --ink:#1c2b3a; --muted:#6b7d8f; --line:#d7e6f2;
-  --red:#d64545; --radius:16px;
-  --shadow:0 2px 10px rgba(22,58,99,.08),0 1px 3px rgba(22,58,99,.06);
+  --bg:#f5f5f7; --card:#ffffff; --ink:#1d1d1f; --muted:#6e6e73; --line:rgba(0,0,0,.08);
+  --accent:#0071e3; --red:#d70015; --radius:18px;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.05);
+  --spring:cubic-bezier(.32,.72,0,1);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
-  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
-  color:var(--ink); min-height:100dvh; font-size:15px; line-height:1.5;
-  background:linear-gradient(120deg,#eaf4fb,#dceefb 30%,#f4fafe 55%,#d3e9f8 80%,#eaf4fb);
-  background-size:300% 300%; animation:bgmove 60s ease-in-out infinite alternate;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
+  color:var(--ink); min-height:100dvh; font-size:15px; line-height:1.5; letter-spacing:-.01em;
+  background:linear-gradient(160deg,#f5f5f7,#eef0f3 45%,#f7f7f9 70%,#eceef1);
+  background-size:200% 200%; animation:bgmove 90s ease-in-out infinite alternate;
 }
-@keyframes bgmove{from{background-position:0% 40%}to{background-position:100% 60%}}
-@media (prefers-reduced-motion:reduce){body{animation:none}*{transition:none!important}}
-button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+@keyframes bgmove{from{background-position:0% 30%}to{background-position:100% 70%}}
+@media (prefers-reduced-motion:reduce){body{animation:none}*{transition:none!important;animation:none!important}}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;
+  transition:transform .18s var(--spring),background-color .18s,opacity .18s}
+button:active{transform:scale(.96)}
 input,select,textarea{font:inherit;color:var(--ink)}
-:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #loginView{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
-.loginCard{background:rgba(255,255,255,.88);backdrop-filter:blur(14px);border:1px solid var(--line);
-  border-radius:24px;box-shadow:var(--shadow);padding:34px 30px;width:min(400px,100%);text-align:center}
-.loginCard h1{font-size:22px;margin:0 0 4px;color:var(--navy);letter-spacing:.04em}
-.loginCard .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+.loginCard{background:rgba(255,255,255,.78);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.7);border-radius:26px;box-shadow:0 12px 44px rgba(0,0,0,.10);
+  padding:38px 32px;width:min(400px,100%);text-align:center;animation:rise .5s var(--spring)}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.loginCard h1{font-size:30px;font-weight:700;margin:0 0 4px;letter-spacing:-.02em}
+.loginCard .sub{color:var(--muted);font-size:14px;margin-bottom:24px}
 .loginCard label{display:block;text-align:left;font-size:13px;color:var(--muted);margin:12px 0 4px}
-.loginCard input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
-.loginBtn{width:100%;margin-top:20px;padding:13px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700;font-size:16px}
+.loginCard input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.9);font-size:16px}
+.loginBtn{width:100%;margin-top:20px;padding:13px;border-radius:980px;background:var(--accent);color:#fff;font-weight:600;font-size:16px}
+.loginBtn:hover{background:#0077ed}
 .loginBtn:disabled{opacity:.55}
 #loginError{color:var(--red);font-size:13px;min-height:20px;margin-top:10px}
 .demoNote{margin-top:14px;font-size:12px;color:var(--muted)}
-#appView{display:none;max-width:1280px;margin:0 auto;padding:10px 14px 90px}
-header{display:flex;align-items:center;gap:10px;padding:8px 2px 4px;flex-wrap:wrap}
-header h1{font-size:19px;margin:0;color:var(--navy);letter-spacing:.03em;white-space:nowrap}
+#appView{display:none;max-width:1280px;margin:0 auto;padding:0 14px 90px}
+header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  margin:0 -14px;padding:14px 16px 10px;
+  background:rgba(245,245,247,.72);backdrop-filter:blur(20px) saturate(1.7);-webkit-backdrop-filter:blur(20px) saturate(1.7);
+  border-bottom:1px solid var(--line)}
+header h1{font-size:28px;font-weight:700;margin:0;letter-spacing:-.02em;white-space:nowrap}
 header .spacer{flex:1}
 .iconBtn{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.85);border:1px solid var(--line);
   display:inline-flex;align-items:center;justify-content:center;font-size:17px;box-shadow:var(--shadow)}
-.iconBtn.on{background:var(--navy);color:#fff}
-.textBtn{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid var(--line);
-  font-size:13px;color:var(--navy);box-shadow:var(--shadow)}
-#searchBox{flex:1;min-width:140px;max-width:340px;padding:9px 14px;border:1px solid var(--line);
-  border-radius:999px;background:rgba(255,255,255,.92);font-size:15px}
-nav.tabs{display:flex;gap:6px;margin:8px 0;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.iconBtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.textBtn{padding:8px 14px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
+  font-size:13px;color:var(--accent);font-weight:600;box-shadow:var(--shadow)}
+#searchBox{flex:1;min-width:140px;max-width:340px;padding:9px 14px;border:1px solid transparent;
+  border-radius:980px;background:rgba(120,120,128,.12);font-size:15px}
+#searchBox:focus{background:#fff;border-color:var(--line);outline:none;box-shadow:0 0 0 4px rgba(0,113,227,.18)}
+nav.tabs{display:flex;gap:2px;margin:12px 0 10px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12);
+  overflow-x:auto;scrollbar-width:none;width:fit-content;max-width:100%}
 nav.tabs::-webkit-scrollbar{display:none}
-.tab{position:relative;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.7);
-  border:1px solid var(--line);font-weight:600;color:var(--muted);white-space:nowrap}
-.tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
-.badge{position:absolute;top:-5px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
+.tab{position:relative;padding:7px 16px;border-radius:980px;font-weight:600;color:var(--muted);white-space:nowrap;font-size:14px}
+.tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.badge{position:absolute;top:-4px;right:-2px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
   background:var(--red);color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center}
 .badge.show{display:inline-flex}
-#destChips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+#destChips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
 #destChips::-webkit-scrollbar{display:none}
-.chip{padding:5px 13px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid var(--line);
-  font-size:13px;color:var(--navy);white-space:nowrap}
-.chip.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
-#colSwitch{display:none;gap:6px;margin-bottom:8px}
-#colSwitch button{flex:1;padding:9px 4px;border-radius:12px;background:rgba(255,255,255,.75);
-  border:1px solid var(--line);font-weight:700;color:var(--muted);font-size:14px}
-#colSwitch button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chip{padding:5px 13px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
+  font-size:13px;color:var(--ink);white-space:nowrap}
+.chip.active{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+#colSwitch{display:none;gap:2px;margin-bottom:10px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12)}
+#colSwitch button{flex:1;padding:8px 4px;border-radius:980px;font-weight:600;color:var(--muted);font-size:14px}
+#colSwitch button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
-.column{background:rgba(255,255,255,.55);backdrop-filter:blur(10px);border:1px solid var(--line);
-  border-radius:var(--radius);padding:10px;min-height:180px}
-.column.dragover{background:rgba(126,196,235,.35)}
-.column h2{font-size:14px;margin:2px 4px 10px;color:var(--navy);display:flex;align-items:center;gap:7px}
-.column h2 .cnt{background:var(--sky);color:var(--navy);border-radius:999px;padding:0 8px;font-size:12px;font-weight:700}
+.column{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.65);border-radius:var(--radius);padding:12px;min-height:180px;
+  transition:background-color .2s,transform .25s var(--spring)}
+.column.dragover{background:rgba(0,113,227,.10);transform:scale(1.01)}
+.column h2{font-size:15px;font-weight:700;margin:2px 4px 10px;display:flex;align-items:center;gap:7px}
+.column h2 .cnt{background:rgba(120,120,128,.16);color:var(--muted);border-radius:999px;padding:0 8px;font-size:12px;font-weight:700}
 .empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 6px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
-  padding:11px 12px;margin-bottom:9px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:12px 14px;margin-bottom:9px;cursor:pointer;touch-action:pan-y;
+  transition:transform .22s var(--spring),box-shadow .22s}
+.card:active{transform:scale(.985)}
+.card.dragging{transition:none;box-shadow:0 14px 34px rgba(0,0,0,.16);opacity:.96;position:relative;z-index:5}
 .card.urgent{border-left:4px solid var(--red)}
 .card .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:5px}
-.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e3f0fa;color:var(--navy)}
-.tag.dest{background:var(--navy);color:#fff}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(120,120,128,.12);color:var(--ink)}
+.tag.dest{background:var(--ink);color:#fff}
 .tag.urgentTag{background:var(--red);color:#fff}
-.tag.deadline{background:#fdf3e0;color:#9a6a1d}
+.tag.deadline{background:#fff4e0;color:#8a5a00}
 .tag.deadline.over{background:var(--red);color:#fff}
-.tag.recurring{background:#e6f4ea;color:#2c6e3f}
+.tag.recurring{background:#e6f6ea;color:#1d7a3a}
 .card .content{font-size:15px;white-space:pre-wrap;word-break:break-word}
 .card .who{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
 .card .photos{display:flex;gap:6px;margin-top:8px}
-.card .photos img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
 .moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.moveRow button{flex:1;min-width:70px;padding:7px 4px;border-radius:9px;background:#eef6fc;
-  border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--navy)}
-.moveRow button.doneBtn{background:var(--navy);color:#fff;border-color:var(--navy)}
-.panel{background:rgba(255,255,255,.6);backdrop-filter:blur(10px);border:1px solid var(--line);
-  border-radius:var(--radius);padding:14px}
-.panel h2{font-size:16px;color:var(--navy);margin:4px 0 12px}
-.panel h3{font-size:14px;color:var(--navy);margin:18px 0 8px}
+.moveRow button{flex:1;min-width:70px;padding:7px 4px;border-radius:980px;background:rgba(0,113,227,.08);
+  font-size:12.5px;font-weight:600;color:var(--accent)}
+.moveRow button.doneBtn{background:var(--accent);color:#fff}
+.panel{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.65);border-radius:var(--radius);padding:16px;animation:rise .35s var(--spring)}
+.panel h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:2px 0 12px}
+.panel h3{font-size:15px;font-weight:700;margin:18px 0 8px}
 .listGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
 .ruleCatHead{display:flex;align-items:center;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
 .ruleCatHead:first-child{margin-top:2px}
-.ruleCatHead .name{font-weight:700;color:var(--navy);font-size:15px}
-.miniBtn{padding:4px 10px;border-radius:999px;background:#eef6fc;border:1px solid var(--line);
-  font-size:12px;color:var(--navy);font-weight:600}
-.miniBtn.danger{color:var(--red)}
+.ruleCatHead .name{font-weight:700;font-size:15px}
+.miniBtn{padding:4px 11px;border-radius:980px;background:rgba(0,113,227,.08);font-size:12px;color:var(--accent);font-weight:600}
+.miniBtn.danger{color:var(--red);background:rgba(215,0,21,.07)}
 .inlineForm{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.inlineForm input{flex:1;min-width:160px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;font-size:15px}
-.primaryBtn{padding:10px 18px;border-radius:11px;background:var(--navy);color:#fff;font-weight:700}
+.inlineForm input{flex:1;min-width:160px;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:15px}
+.primaryBtn{padding:10px 20px;border-radius:980px;background:var(--accent);color:#fff;font-weight:600}
+.primaryBtn:hover{background:#0077ed}
 .primaryBtn:disabled{opacity:.55}
-.recRow,.histRow{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.recRow,.histRow{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin-bottom:8px}
 .recRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .recRow .grow{flex:1;min-width:180px}
-.recRow .when{font-weight:700;color:var(--blue);font-size:13px}
+.recRow .when{font-weight:700;color:var(--accent);font-size:13px}
 .histRow{font-size:13.5px}
 .histRow time{color:var(--muted);font-size:12px;display:block}
 .destRow{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
-  border-radius:12px;padding:9px 12px;margin-bottom:7px}
+  border-radius:14px;padding:9px 13px;margin-bottom:7px}
 .destRow .grow{flex:1;font-weight:600}
 .fixedNote{font-size:12px;color:var(--muted)}
 #addBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;
-  width:60px;height:60px;border-radius:50%;background:var(--navy);color:#fff;font-size:30px;line-height:1;
-  box-shadow:0 6px 20px rgba(22,58,99,.35);display:none;align-items:center;justify-content:center}
-.modalBack{position:fixed;inset:0;background:rgba(22,58,99,.38);backdrop-filter:blur(3px);
-  display:none;align-items:flex-end;justify-content:center;z-index:60}
-.modalBack.show{display:flex}
-.modal{background:#fff;width:min(560px,100%);max-height:92dvh;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px}
-@media(min-width:640px){.modalBack{align-items:center;padding:18px}.modal{border-radius:22px}}
-.modal h2{margin:0 0 14px;font-size:17px;color:var(--navy)}
+  width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;line-height:1;
+  box-shadow:0 8px 24px rgba(0,113,227,.35);display:none;align-items:center;justify-content:center}
+#addBtn:active{transform:scale(.92)}
+.modalBack{position:fixed;inset:0;background:rgba(0,0,0,.32);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  display:none;align-items:flex-end;justify-content:center;z-index:60;opacity:0;transition:opacity .28s}
+.modalBack.show{display:flex;opacity:1}
+.modal{background:#fff;width:min(560px,100%);max-height:92dvh;overflow-y:auto;border-radius:26px 26px 0 0;padding:22px;
+  transform:translateY(28px);transition:transform .38s var(--spring)}
+.modalBack.show .modal{transform:none}
+@media(min-width:640px){.modalBack{align-items:center;padding:18px}.modal{border-radius:26px;transform:translateY(12px) scale(.98)}}
+.modal h2{margin:0 0 14px;font-size:20px;font-weight:700;letter-spacing:-.01em}
 .field{margin-bottom:12px}
-.field label{display:block;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.field label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
 .field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
-  border-radius:11px;background:#fbfdff;font-size:16px}
+  border-radius:12px;background:#fbfbfd;font-size:16px}
 .field textarea{min-height:88px;resize:vertical}
 .twoCol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.seg{display:flex;gap:6px}
-.seg button{flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);background:#fbfdff;font-weight:700;color:var(--muted)}
-.seg button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
-.seg button.active.urgentSeg{background:var(--red);border-color:var(--red)}
+.seg{display:flex;gap:2px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12)}
+.seg button{flex:1;padding:8px;border-radius:980px;font-weight:600;color:var(--muted);font-size:14px}
+.seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.seg button.active.urgentSeg{background:var(--red);color:#fff}
 .photoEdit{display:flex;gap:8px;flex-wrap:wrap}
 .photoEdit .ph{position:relative}
-.photoEdit img{width:78px;height:78px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.photoEdit img{width:78px;height:78px;object-fit:cover;border-radius:14px;border:1px solid var(--line);display:block}
 .photoEdit .delPh{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;
   background:var(--red);color:#fff;font-size:14px;line-height:1}
-.addPhotoBtn{width:78px;height:78px;border-radius:12px;border:1.5px dashed var(--sky);background:#f2f9fe;
-  color:var(--blue);font-size:12px;font-weight:700}
+.addPhotoBtn{width:78px;height:78px;border-radius:14px;border:1.5px dashed rgba(0,113,227,.45);background:rgba(0,113,227,.05);
+  color:var(--accent);font-size:12px;font-weight:600}
 .modalBtns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .modalBtns .primaryBtn{flex:1;padding:13px}
-.cancelBtn{padding:13px 18px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:700;color:var(--muted)}
-.deleteBtn{padding:13px 16px;border-radius:11px;border:1px solid #f3caca;background:#fdf1f1;font-weight:700;color:var(--red)}
-#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);
-  background:var(--navy);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
-  opacity:0;pointer-events:none;transition:all .25s;z-index:90;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
-#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-#photoViewer{position:fixed;inset:0;background:rgba(10,25,45,.92);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+.cancelBtn{padding:13px 18px;border-radius:980px;background:rgba(120,120,128,.12);font-weight:600;color:var(--ink)}
+.deleteBtn{padding:13px 16px;border-radius:980px;background:rgba(215,0,21,.08);font-weight:600;color:var(--red)}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px) scale(.97);
+  background:rgba(29,29,31,.92);backdrop-filter:blur(12px);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
+  opacity:0;pointer-events:none;transition:all .3s var(--spring);z-index:90;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+#photoViewer{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
 #photoViewer.show{display:flex}
-#photoViewer img{max-width:100%;max-height:100%;border-radius:12px}
+#photoViewer img{max-width:100%;max-height:100%;border-radius:14px}
 .versionNote{text-align:center;color:var(--muted);font-size:11.5px;margin-top:18px}
+/* カレンダー（月間表） */
+.calHead{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.calHead .calTitle{font-size:17px;font-weight:700;flex:1}
+.calNav{width:34px;height:34px;border-radius:50%;background:rgba(120,120,128,.12);color:var(--accent);
+  font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calDow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:2px 0}
+.calDow.sun{color:var(--red)} .calDow.sat{color:var(--accent)}
+.calDay{min-height:64px;border-radius:12px;background:#fff;border:1px solid var(--line);padding:4px 5px;
+  text-align:left;vertical-align:top;overflow:hidden}
+.calDay.other{opacity:.35}
+.calDay.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.calDay.selected{background:rgba(0,113,227,.10);border-color:rgba(0,113,227,.4)}
+.calDay .dnum{font-size:12px;font-weight:700}
+.calDay.today .dnum{color:var(--accent)}
+.calItem{display:block;font-size:10.5px;line-height:1.35;background:rgba(0,113,227,.10);color:var(--ink);
+  border-radius:6px;padding:1px 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calItem.urgent{background:rgba(215,0,21,.10)}
+.calMore{font-size:10px;color:var(--muted)}
+.calDetail{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.calDetail h3{margin:0 0 8px}
+/* AI整理プレビュー */
+.aiBox{margin-top:12px;background:rgba(0,113,227,.05);border:1px solid rgba(0,113,227,.22);
+  border-radius:14px;padding:12px 14px;animation:rise .35s var(--spring)}
+.aiBox h3{margin:0 0 6px}
+.aiCat{font-weight:700;margin:10px 0 4px}
+.aiRule{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
+.aiRule input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent)}
+.aiRule .src{font-size:11.5px;color:var(--muted)}
+@media (prefers-reduced-transparency:reduce){
+  header,.loginCard,.column,.panel{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+.modal{cursor:grab}
 @media(max-width:760px){
   .board{grid-template-columns:1fr}
   .column{display:none}
   .column.showCol{display:block}
   #colSwitch{display:flex}
-  header h1{font-size:17px}
+  header h1{font-size:24px}
   #searchBox{order:5;flex-basis:100%;max-width:none}
+  .calDay{min-height:54px;padding:3px}
+  .calItem{font-size:9.5px}
 }
 </style>
 </head>
@@ -169,7 +220,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
 <div id="loginView">
   <div class="loginCard">
-    <h1>シフト引き継ぎボード</h1>
+    <h1>引継ボード</h1>
     <div class="sub">ホテルサンデイズ奄美</div>
     <label for="loginEmail">メールアドレス</label>
     <input id="loginEmail" type="email" autocomplete="username" value="amami@hotelsundays.com">
@@ -183,10 +234,10 @@ nav.tabs::-webkit-scrollbar{display:none}
 
 <div id="appView">
   <header>
-    <h1>シフト引き継ぎボード</h1>
+    <h1>引継ボード</h1>
     <input id="searchBox" type="search" placeholder="検索（カード・完了・ルール）">
     <div class="spacer"></div>
-    <button class="iconBtn" id="bgmBtn" title="落ち着いたBGM" aria-label="BGM">♪</button>
+    <button class="iconBtn" id="bgmBtn" title="鳥のさえずりBGM" aria-label="BGM">♪</button>
     <button class="iconBtn" id="reloadBtn" title="再読み込み" aria-label="再読み込み">⟳</button>
     <button class="textBtn" id="logoutBtn">ログアウト</button>
   </header>
@@ -201,7 +252,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">シフト引き継ぎボード v1.0（2026-12-26）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.1（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -285,7 +336,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 <script>
 "use strict";
 /* ============================================================
-   シフト引き継ぎボード（GitHub Pages + Supabase）
+   引継ボード（GitHub Pages + Supabase）
    - 画面はこの index.html だけ。データは Supabase の handover_* テーブル。
    - CONFIG が空ならデモモード（localStorage）で動きます。
    - publishable key は公開用クライアント設定です（秘密情報ではありません）。
@@ -309,7 +360,11 @@ let state = {
   search: "",
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: []
 };
-let editingCard = null;      // 編集中カード（新規は null）
+let editingCard = null;
+let aiPreview = null;        // AI整理の提案（承認前）
+let calCursor = null;        // カレンダー表示月 {y,m}
+let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
+const photoUrlCache = {};    // Storageパス -> 署名URL      // 編集中カード（新規は null）
 let editingPhotos = [];      // 編集中の写真 data URL 配列
 let editingRec = null;
 
@@ -441,6 +496,7 @@ async function reloadAll(silent){
     await dbLoadAll();
     await generateRecurringCards();
     render();
+    resolvePhotoUrls();
     if(!silent) toast("再読み込みしました");
   }catch(e){
     console.error(e);
@@ -503,8 +559,27 @@ function deadlineTag(c){
   const label = c.deadline.slice(5).replace("-","/") + (over ? " 期限切れ" : " まで");
   return `<span class="tag deadline${over?" over":""}">${esc(label)}</span>`;
 }
+function isDataPhoto(p){ return typeof p==="string" && p.startsWith("data:"); }
+function photoSrc(p){
+  if(isDataPhoto(p)) return p;
+  return photoUrlCache[p] || "";
+}
+async function resolvePhotoUrls(){
+  if(demoMode || !sb) return;
+  const paths = [...new Set(state.cards.flatMap(c=>c.photos||[]).filter(p=>!isDataPhoto(p) && !photoUrlCache[p]))];
+  if(!paths.length) return;
+  try{
+    const {data,error} = await sb.storage.from("handover-photos").createSignedUrls(paths, 3600);
+    if(error) throw error;
+    let got = false;
+    for(const item of data||[]){
+      if(item && item.signedUrl && item.path){ photoUrlCache[item.path] = item.signedUrl; got = true; }
+    }
+    if(got) render();
+  }catch(e){ console.error("写真URL取得失敗", e); }
+}
 function cardHTML(c, opts={}){
-  const photos = (c.photos||[]).map(p=>`<img src="${p}" alt="写真" data-photo="${esc(p.slice(0,40))}">`).join("");
+  const photos = (c.photos||[]).map(p=>`<img src="${esc(photoSrc(p))}" alt="写真">`).join("");
   const who = [
     c.author ? `記入：${esc(c.author)}` : "",
     c.assignee ? `担当：${esc(c.assignee)}` : "",
@@ -565,7 +640,12 @@ function renderDone(){
 function renderRules(){
   const rules = state.cards.filter(c=>c.status==="rule");
   let html = `<div class="panel"><h2>ルール一覧（${rules.length}件）</h2>
-    <div class="fixedNote">宛先「ルール」で投稿すると、ここに蓄積されます。右下の＋からも追加できます。</div>`;
+    <div class="fixedNote">宛先「ルール」で投稿すると、ここに蓄積されます。右下の＋からも追加できます。</div>
+    <div class="inlineForm">
+      <button class="primaryBtn" id="aiSummarizeBtn" ${rules.length?"":"disabled"}>AIで整理</button>
+      <span class="fixedNote">Geminiがカテゴリ分け・重複統合の案を作ります。承認するまで元のルールは変わりません。</span>
+    </div>
+    <div id="aiPreviewArea">${aiPreviewHTML()}</div>`;
   const groups = [...state.ruleCategories.map(cat=>({cat, items:rules.filter(r=>r.rule_category_id===cat.id)})),
                   {cat:null, items:rules.filter(r=>!r.rule_category_id)}];
   for(const g of groups){
@@ -587,16 +667,163 @@ function renderRules(){
     </div></div>`;
   return html;
 }
+function aiPreviewHTML(){
+  if(!aiPreview) return "";
+  if(aiPreview.error) return `<div class="aiBox"><h3>AIで整理</h3><div>${esc(aiPreview.error)}</div>
+    <div class="inlineForm"><button class="cancelBtn" id="aiCancelBtn">閉じる</button></div></div>`;
+  const byId = Object.fromEntries(state.cards.map(c=>[c.id,c]));
+  let html = `<div class="aiBox"><h3>AI整理の提案</h3>
+    <div class="fixedNote">チェックした項目だけ反映します。統合・書き換えされた項目は、元のルールと置き換わります。</div>`;
+  aiPreview.categories.forEach((cat,ci)=>{
+    html += `<div class="aiCat">${esc(cat.name)}</div>`;
+    cat.rules.forEach((r,ri)=>{
+      const src = (r.sourceIds||[]).map(id=>byId[id]).filter(Boolean);
+      html += `<label class="aiRule"><input type="checkbox" data-ai-check="${ci}:${ri}" checked>
+        <span>${esc(r.content)}<br><span class="src">元：${src.length?src.map(c=>esc(c.content.slice(0,40))).join("／"):"（新規）"}</span></span></label>`;
+    });
+  });
+  html += `<div class="inlineForm">
+      <button class="primaryBtn" id="aiApplyBtn">チェックした項目を反映</button>
+      <button class="cancelBtn" id="aiCancelBtn">キャンセル</button>
+    </div></div>`;
+  return html;
+}
+async function runAiSummarize(){
+  const rules = state.cards.filter(c=>c.status==="rule");
+  if(!rules.length){ toast("ルールがまだありません"); return; }
+  if(demoMode){
+    aiPreview = {error:"デモモードではAI整理は使えません（本番のSupabase接続が必要です）。"};
+    render(); return;
+  }
+  const btn = $("aiSummarizeBtn");
+  if(btn){ btn.disabled = true; btn.textContent = "AIが整理中…"; }
+  try{
+    const catName = id => (state.ruleCategories.find(c=>c.id===id)||{}).name || "未分類";
+    const {data,error} = await sb.functions.invoke("summarize-rules", {body:{
+      rules: rules.map(r=>({id:r.id, content:r.content, category:catName(r.rule_category_id)})),
+      categories: state.ruleCategories.map(c=>c.name)
+    }});
+    if(error) throw error;
+    if(!data || !Array.isArray(data.categories)) throw new Error("bad response");
+    aiPreview = {categories:data.categories};
+  }catch(e){
+    console.error(e);
+    aiPreview = {error:"AI整理はまだ使えません。Edge Function「summarize-rules」が未デプロイか、GEMINI_API_KEY（secret）が未設定の可能性があります。デプロイ後に再度お試しください。"};
+  }
+  render();
+}
+async function applyAiPreview(){
+  if(!aiPreview || !aiPreview.categories) return;
+  const checked = new Set([...document.querySelectorAll("[data-ai-check]:checked")].map(el=>el.dataset.aiCheck));
+  if(!checked.size){ toast("反映する項目にチェックしてください"); return; }
+  const btn = $("aiApplyBtn"); if(btn) btn.disabled = true;
+  try{
+    let applied = 0;
+    for(let ci=0; ci<aiPreview.categories.length; ci++){
+      const cat = aiPreview.categories[ci];
+      const chosen = cat.rules.filter((r,ri)=>checked.has(ci+":"+ri));
+      if(!chosen.length) continue;
+      let catRow = state.ruleCategories.find(c=>c.name===cat.name);
+      if(!catRow){
+        catRow = await dbInsert("ruleCategories", {id:uid(), name:cat.name, created_at:new Date().toISOString()});
+        state.ruleCategories.push(catRow);
+      }
+      for(const r of chosen){
+        const sources = (r.sourceIds||[]).map(id=>state.cards.find(c=>c.id===id)).filter(Boolean);
+        if(sources.length===1 && sources[0].content===r.content){
+          const res = await dbUpdate("cards", sources[0].id, {rule_category_id:catRow.id}, sources[0].version);
+          if(res.row) replaceInState("cards", res.row);
+        }else{
+          const now = new Date().toISOString();
+          const row = await dbInsert("cards", {
+            id:uid(), category:"", destination:"ルール", content:r.content, priority:"normal",
+            author:"AI整理", assignee:"", deadline:null, status:"rule", photos:[],
+            rule_category_id:catRow.id, recurring_id:null, generated_on:null, version:1,
+            created_at:now, updated_at:now
+          });
+          state.cards.unshift(row);
+          for(const src of sources){
+            await dbDelete("cards", src.id);
+            state.cards = state.cards.filter(c=>c.id!==src.id);
+          }
+        }
+        applied++;
+      }
+    }
+    await addHistory("AI整理", `AI整理を反映しました（${applied}件）`);
+    aiPreview = null;
+    render(); toast("AI整理を反映しました");
+  }catch(e){
+    console.error(e); toast("反映に失敗しました：" + (e.message||e));
+    if(btn) btn.disabled = false;
+  }
+}
 function recurringWhen(rec){
   if(rec.recurrence==="daily") return "毎日";
   if(rec.recurrence==="weekly") return `毎週${WEEKDAYS[rec.weekday]}曜日`;
   return `毎月${rec.day_of_month}日`;
 }
+function recurringOnDate(rec, dateStr){
+  if(!rec.active) return false;
+  if(rec.recurrence==="daily") return true;
+  if(rec.recurrence==="weekly") return rec.weekday === weekdayOf(dateStr);
+  if(rec.recurrence==="monthly") return rec.day_of_month === Number(dateStr.slice(8,10));
+  return false;
+}
+function renderCalendar(){
+  const today = todayJST();
+  if(!calCursor) calCursor = {y:Number(today.slice(0,4)), m:Number(today.slice(5,7))};
+  if(!calSelected) calSelected = today;
+  const {y,m} = calCursor;
+  const first = new Date(Date.UTC(y, m-1, 1));
+  const startDow = first.getUTCDay();
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const prevDays = new Date(Date.UTC(y, m-1, 0)).getUTCDate();
+  const pad = n => String(n).padStart(2,"0");
+  let cells = "";
+  for(let i=0;i<42;i++){
+    let cy=y, cm=m, cd=i-startDow+1, other=false;
+    if(cd<1){ other=true; cd=prevDays+cd; cm=m-1; if(cm<1){cm=12;cy--;} }
+    else if(cd>daysInMonth){ other=true; cd=cd-daysInMonth; cm=m+1; if(cm>12){cm=1;cy++;} }
+    const dateStr = `${cy}-${pad(cm)}-${pad(cd)}`;
+    const items = state.recurring.filter(r=>recurringOnDate(r,dateStr));
+    cells += `<button type="button" class="calDay${other?" other":""}${dateStr===today?" today":""}${dateStr===calSelected?" selected":""}" data-cal-day="${dateStr}">
+      <span class="dnum">${cd}</span>
+      ${items.slice(0,2).map(r=>`<span class="calItem${r.priority==="urgent"?" urgent":""}">${esc(r.content)}</span>`).join("")}
+      ${items.length>2?`<span class="calMore">ほか${items.length-2}件</span>`:""}
+    </button>`;
+    if(i>=startDow+daysInMonth-1 && (i+1)%7===0) break;
+  }
+  const selItems = state.recurring.filter(r=>recurringOnDate(r,calSelected));
+  const selLabel = `${Number(calSelected.slice(5,7))}月${Number(calSelected.slice(8,10))}日（${WEEKDAYS[weekdayOf(calSelected)]}）`;
+  return `<div class="calHead">
+      <span class="calTitle">${y}年${m}月</span>
+      <button class="miniBtn" data-cal-today>今日</button>
+      <button class="calNav" data-cal-nav="-1" aria-label="前月">‹</button>
+      <button class="calNav" data-cal-nav="1" aria-label="翌月">›</button>
+    </div>
+    <div class="calGrid">
+      ${WEEKDAYS.map((w,i)=>`<div class="calDow${i===0?" sun":i===6?" sat":""}">${w}</div>`).join("")}
+      ${cells}
+    </div>
+    <div class="calDetail">
+      <h3>${selLabel}の定例（${selItems.length}件）</h3>
+      ${selItems.length ? selItems.map(r=>`<div class="recRow"><div class="grow">
+          <span class="when">${esc(recurringWhen(r))}</span>
+          ${r.category?`<span class="tag">${esc(r.category)}</span>`:""}
+          <div>${esc(r.content)}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
+        </div><button class="miniBtn" data-edit-rec="${r.id}">編集</button></div>`).join("")
+        : `<div class="empty">この日の定例はありません</div>`}
+      <div class="inlineForm"><button class="primaryBtn" data-add-rec-on="${calSelected}">＋ この日に定例を追加</button></div>
+    </div>`;
+}
 function renderRecurring(){
   const recs = state.recurring;
   let html = `<div class="panel"><h2>月間表（定例 ${recs.length}件）</h2>
-    <div class="fixedNote">当日に、宛先「全員」の引き継ぎとしてボードの「追加分」へ自動で出ます（誰かがその日にアプリを開いたとき）。</div>
-    <div style="height:10px"></div>`;
+    <div class="fixedNote">当日の0:05ごろ、宛先「全員」の引き継ぎとしてボードの「追加分」へ自動で出ます（誰も開いていなくても出ます。開いたときにも補完されます）。</div>
+    <div style="height:10px"></div>
+    ${renderCalendar()}
+    <h3>定例の一覧</h3>`;
   html += recs.length ? recs.map(r=>`<div class="recRow">
       <div class="grow">
         <span class="when">${esc(recurringWhen(r))}</span>
@@ -684,6 +911,70 @@ async function moveCard(id, toStatus){
   }catch(e){ console.error(e); toast("移動に失敗しました：" + (e.message||e)); }
 }
 
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function springBack(el, fromX, velocity){
+  if(reducedMotion() || !el.animate){ el.style.transform=""; return; }
+  const overshoot = Math.max(-14, Math.min(14, -velocity*0.012));
+  el.animate([
+    {transform:`translateX(${fromX}px)`},
+    {transform:`translateX(${overshoot}px)`, offset:.62},
+    {transform:"translateX(0)"}
+  ], {duration:420, easing:"cubic-bezier(.32,.72,0,1)"}).onfinish = ()=>{ el.style.transform=""; };
+}
+function attachCardSwipe(el){
+  const card = state.cards.find(c=>c.id===el.dataset.card);
+  if(!card || card.status==="rule") return;
+  let startX=0, startY=0, dx=0, tracking=false, decided=false, history=[];
+  el.addEventListener("pointerdown", ev=>{
+    if(ev.pointerType==="mouse" && ev.button!==0) return;
+    if(ev.target.closest("button,img")) return;
+    startX=ev.clientX; startY=ev.clientY; dx=0; tracking=true; decided=false;
+    history=[{x:ev.clientX,t:performance.now()}];
+  });
+  el.addEventListener("pointermove", ev=>{
+    if(!tracking) return;
+    const mx = ev.clientX-startX, my = ev.clientY-startY;
+    if(!decided){
+      if(Math.abs(mx)<10 && Math.abs(my)<10) return;
+      if(Math.abs(my)>Math.abs(mx)){ tracking=false; return; } // 縦スクロール優先
+      decided=true;
+      try{ el.setPointerCapture(ev.pointerId); }catch(e){}
+      el.classList.add("dragging");
+    }
+    dx = mx;
+    const limit=170, abs=Math.abs(dx);
+    const shown = abs<=limit ? dx : Math.sign(dx)*(limit + (abs-limit)*.32); // ゴムバンド
+    el.style.transform = `translateX(${shown}px)`;
+    history.push({x:ev.clientX,t:performance.now()});
+    if(history.length>6) history.shift();
+  });
+  const finish = ()=>{
+    if(!tracking) return;
+    tracking=false;
+    if(!decided) return;
+    el.classList.remove("dragging");
+    el.dataset.swiped = "1";
+    setTimeout(()=>delete el.dataset.swiped, 350);
+    const now = performance.now();
+    const old = history.find(h=>now-h.t>=60) || history[0];
+    const velocity = old && now>old.t ? (history[history.length-1].x-old.x)/((now-old.t)/1000) : 0;
+    const projected = dx + (velocity/1000)*0.998/(1-0.998)*0.12; // 勢いの投影（控えめ）
+    const order = ["new","todo","doing","done"];
+    const i = order.indexOf(card.status);
+    const shownX = parseFloat((el.style.transform.match(/-?[\d.]+/)||[0])[0]);
+    if(projected>115 && i<order.length-1){
+      el.style.transform="";
+      moveCard(card.id, order[i+1]);
+    }else if(projected<-115 && i>0){
+      el.style.transform="";
+      moveCard(card.id, order[i-1]);
+    }else{
+      springBack(el, shownX, velocity);
+    }
+  };
+  el.addEventListener("pointerup", finish);
+  el.addEventListener("pointercancel", finish);
+}
 function bindMainEvents(){
   const area = $("mainArea");
   area.querySelectorAll("[data-col]").forEach(btn=>{
@@ -694,6 +985,7 @@ function bindMainEvents(){
   });
   area.querySelectorAll("[data-card]").forEach(el=>{
     el.onclick = ev=>{
+      if(el.dataset.swiped) return;
       if(ev.target.closest("[data-move]")) return;
       const img = ev.target.closest(".photos img");
       if(img){ $("photoViewerImg").src = img.src; $("photoViewer").classList.add("show"); return; }
@@ -701,6 +993,7 @@ function bindMainEvents(){
       if(card) openCardModal(card);
     };
     el.ondragstart = ev=>{ ev.dataTransfer.setData("text/plain", el.dataset.card); };
+    attachCardSwipe(el);
   });
   area.querySelectorAll(".column").forEach(col=>{
     col.ondragover = ev=>{ ev.preventDefault(); col.classList.add("dragover"); };
@@ -753,6 +1046,32 @@ function bindMainEvents(){
   // 定例
   const addRec = $("addRecBtn");
   if(addRec) addRec.onclick = ()=>openRecModal(null);
+  area.querySelectorAll("[data-cal-nav]").forEach(btn=>{
+    btn.onclick = ()=>{
+      let {y,m} = calCursor; m += Number(btn.dataset.calNav);
+      if(m<1){m=12;y--;} if(m>12){m=1;y++;}
+      calCursor = {y,m}; render();
+    };
+  });
+  area.querySelectorAll("[data-cal-today]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const t = todayJST();
+      calCursor = {y:Number(t.slice(0,4)), m:Number(t.slice(5,7))};
+      calSelected = t; render();
+    };
+  });
+  area.querySelectorAll("[data-cal-day]").forEach(btn=>{
+    btn.onclick = ()=>{ calSelected = btn.dataset.calDay; render(); };
+  });
+  area.querySelectorAll("[data-add-rec-on]").forEach(btn=>{
+    btn.onclick = ()=>openRecModal(null, btn.dataset.addRecOn);
+  });
+  const aiBtn = $("aiSummarizeBtn");
+  if(aiBtn) aiBtn.onclick = runAiSummarize;
+  const aiApply = $("aiApplyBtn");
+  if(aiApply) aiApply.onclick = applyAiPreview;
+  const aiCancel = $("aiCancelBtn");
+  if(aiCancel) aiCancel.onclick = ()=>{ aiPreview = null; render(); };
   area.querySelectorAll("[data-edit-rec]").forEach(btn=>{
     btn.onclick = ()=>openRecModal(state.recurring.find(r=>r.id===btn.dataset.editRec));
   });
@@ -822,7 +1141,7 @@ function toggleRuleCatField(){
 function renderPhotoEdit(){
   const box = $("photoEdit");
   box.innerHTML = editingPhotos.map((p,i)=>
-    `<span class="ph"><img src="${p}" alt="写真"><button type="button" class="delPh" data-del-ph="${i}" aria-label="写真を外す">×</button></span>`).join("")
+    `<span class="ph"><img src="${esc(photoSrc(p))}" alt="写真"><button type="button" class="delPh" data-del-ph="${i}" aria-label="写真を外す">×</button></span>`).join("")
     + (editingPhotos.length<3 ? `<button type="button" class="addPhotoBtn" id="addPhotoBtn">＋ 写真<br>（${editingPhotos.length}/3）</button>` : "");
   box.querySelectorAll("[data-del-ph]").forEach(b=>{
     b.onclick = ()=>{ editingPhotos.splice(Number(b.dataset.delPh),1); renderPhotoEdit(); };
@@ -851,6 +1170,39 @@ function openCardModal(card, presetDest){
 }
 function closeCardModal(){ $("cardModalBack").classList.remove("show"); editingCard=null; }
 
+function dataUrlToBlob(dataUrl){
+  const [head,b64] = dataUrl.split(",");
+  const mime = (head.match(/data:(.*?);/)||[])[1] || "image/jpeg";
+  const bin = atob(b64); const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type:mime});
+}
+async function uploadPhotosToStorage(photos){
+  // 新規の data URL は Storage へ。失敗時は data URL のまま保存して作業を止めない
+  if(demoMode || !sb) return photos;
+  const out = [];
+  for(const ph of photos){
+    if(!isDataPhoto(ph)){ out.push(ph); continue; }
+    const path = `cards/${uid()}.jpg`;
+    try{
+      const {error} = await sb.storage.from("handover-photos")
+        .upload(path, dataUrlToBlob(ph), {contentType:"image/jpeg", upsert:false});
+      if(error) throw error;
+      out.push(path);
+    }catch(e){
+      console.error("写真アップロード失敗（data URLで保存）", e);
+      out.push(ph);
+    }
+  }
+  return out;
+}
+async function removeStoragePhotos(photos){
+  if(demoMode || !sb) return;
+  const paths = (photos||[]).filter(p=>!isDataPhoto(p));
+  if(!paths.length) return;
+  try{ await sb.storage.from("handover-photos").remove(paths); }
+  catch(e){ console.error("写真削除失敗", e); }
+}
 async function saveCard(){
   const content = $("fContent").value.trim();
   if(!content){ toast("内容を入れてください"); $("fContent").focus(); return; }
@@ -869,6 +1221,7 @@ async function saveCard(){
   };
   const btn = $("cardSaveBtn"); btn.disabled = true;
   try{
+    patch.photos = await uploadPhotosToStorage(patch.photos);
     if(editingCard){
       // 宛先をルール⇄通常へ変えたら status も追随させる
       if(isRule && editingCard.status!=="rule") patch.status = "rule";
@@ -877,6 +1230,9 @@ async function saveCard(){
       const r = await dbUpdate("cards", editingCard.id, patch, editingCard.version);
       if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); closeCardModal(); await reloadAll(true); return; }
       replaceInState("cards", r.row);
+      const removedPhotos = (editingCard.photos||[]).filter(p=>!patch.photos.includes(p));
+      removeStoragePhotos(removedPhotos);
+      resolvePhotoUrls();
       await addHistory(photoChanged?"写真":"編集",
         `${isRule?"ルール":"引き継ぎ"}「${content.slice(0,30)}」を${photoChanged?"写真変更":"編集"}しました（${author||"記入者不明"}）`,
         editingCard.id);
@@ -888,6 +1244,7 @@ async function saveCard(){
         recurring_id:null, generated_on:null, version:1, created_at:now, updated_at:now
       });
       state.cards.unshift(row);
+      resolvePhotoUrls();
       await addHistory("追加",
         `${isRule?"ルール":"引き継ぎ"}「${content.slice(0,30)}」を追加しました（宛先：${destination}／${author||"記入者不明"}）`,
         row.id);
@@ -902,7 +1259,9 @@ async function deleteCard(){
   if(!editingCard) return;
   if(!confirm("このカードを削除しますか？\n削除すると戻せません（履歴には残ります）。")) return;
   try{
+    const delPhotos = editingCard.photos || [];
     await dbDelete("cards", editingCard.id);
+    removeStoragePhotos(delPhotos);
     state.cards = state.cards.filter(c=>c.id!==editingCard.id);
     await addHistory("削除", `「${editingCard.content.slice(0,30)}」を削除しました`, editingCard.id);
     closeCardModal(); render(); toast("削除しました");
@@ -943,15 +1302,17 @@ function toggleRecFields(){
   $("rWeekdayField").style.display = r==="weekly" ? "block" : "none";
   $("rDayField").style.display = r==="monthly" ? "block" : "none";
 }
-function openRecModal(rec){
+function openRecModal(rec, presetDate){
   editingRec = rec || null;
   $("recModalTitle").textContent = rec ? "定例を編集" : "定例を追加";
   $("rContent").value = rec ? rec.content : "";
   $("rCategory").value = rec ? (rec.category||"") : "";
   $("rAssignee").value = rec ? (rec.assignee||"") : "";
-  setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : "weekly");
-  $("rWeekday").value = rec && rec.weekday!=null ? String(rec.weekday) : "3";
-  $("rDayOfMonth").value = rec && rec.day_of_month ? rec.day_of_month : 1;
+  setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : (presetDate ? "monthly" : "weekly"));
+  $("rWeekday").value = rec && rec.weekday!=null ? String(rec.weekday)
+    : (presetDate ? String(weekdayOf(presetDate)) : "3");
+  $("rDayOfMonth").value = rec && rec.day_of_month ? rec.day_of_month
+    : (presetDate ? Number(presetDate.slice(8,10)) : 1);
   setSeg("rPrioritySeg","p", rec ? rec.priority : "normal");
   $("recDeleteBtn").style.display = rec ? "block" : "none";
   toggleRecFields();
@@ -1003,55 +1364,154 @@ async function deleteRec(){
 }
 
 /* ============================================================
-   BGM（WebAudio生成・初期OFF・外部ファイルなし）
-   非常に落ち着いたアンビエント：ゆっくり移る和音パッド
+   BGM（WebAudio生成・初期ON・外部ファイルなし）
+   鳥のさえずり（周波数スイープ合成）＋柔らかいパッド＋風。
+   自動再生制限のため最初のタップ/クリックで開始する。
    ============================================================ */
 let bgm = null;
-function toggleBGM(){
+let bgmEnabled = localStorage.getItem("handover-bgm") !== "off"; // 初期ON
+function updateBgmBtn(){
   const btn = $("bgmBtn");
-  if(bgm){
-    const {ctx, master} = bgm; bgm = null;
-    master.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
-    setTimeout(()=>ctx.close(), 1400);
-    btn.classList.remove("on"); btn.title = "落ち着いたBGM";
-    return;
-  }
+  btn.classList.toggle("on", bgmEnabled);
+  btn.title = bgmEnabled ? "鳥のさえずりBGMを止める" : "鳥のさえずりBGM";
+}
+function startBGM(){
+  if(bgm || !bgmEnabled) return;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if(ctx.state === "suspended") ctx.resume();
   const master = ctx.createGain(); master.gain.value = 0;
-  const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 900;
-  master.connect(filter); filter.connect(ctx.destination);
-  master.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2.5);
-  // Cメジャー9 → Aマイナー7 → Fメジャー7 → G6 をゆっくり循環
+  master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 2.0);
+  bgm = {ctx, master, timers:[]};
+
+  // --- 柔らかいパッド（ごく小さく） ---
+  const padGain = ctx.createGain(); padGain.gain.value = 0.016;
+  const padFilter = ctx.createBiquadFilter(); padFilter.type="lowpass"; padFilter.frequency.value=720;
+  padGain.connect(padFilter); padFilter.connect(master);
   const chords = [
-    [130.81,196.00,246.94,293.66,329.63],
-    [110.00,164.81,196.00,261.63,329.63],
-    [87.31,130.81,164.81,220.00,329.63],
-    [98.00,146.83,196.00,246.94,293.66]
+    [261.63,329.63,392.00,493.88],[220.00,261.63,329.63,392.00],
+    [174.61,220.00,261.63,329.63],[196.00,246.94,293.66,392.00]
   ];
-  let step = 0, oscs = [];
+  let step=0, padOscs=[];
   function playChord(){
     if(!bgm) return;
     const t = ctx.currentTime;
-    oscs.forEach(o=>{ try{ o.gain.linearRampToValueAtTime(0, t+4); o.osc.stop(t+4.2);}catch(e){} });
-    oscs = chords[step % chords.length].map((freq,i)=>{
-      const osc = ctx.createOscillator(); osc.type = i===0 ? "sine" : "triangle";
-      osc.frequency.value = freq;
-      const g = ctx.createGain(); g.gain.value = 0;
-      g.gain.linearRampToValueAtTime(i===0?0.5:0.22, t+3.5);
-      osc.connect(g); g.connect(master); osc.start(t);
-      return {osc, gain:g};
+    padOscs.forEach(o=>{ try{ o.g.gain.linearRampToValueAtTime(0,t+4); o.osc.stop(t+4.2);}catch(e){} });
+    padOscs = chords[step%chords.length].map(freq=>{
+      const osc=ctx.createOscillator(); osc.type="sine"; osc.frequency.value=freq;
+      const g=ctx.createGain(); g.gain.value=0;
+      g.gain.linearRampToValueAtTime(0.25,t+3.5);
+      osc.connect(g); g.connect(padGain); osc.start(t);
+      return {osc,g};
     });
     step++;
-    bgm.timer = setTimeout(playChord, 9000);
+    bgm.timers.push(setTimeout(playChord, 9000));
   }
-  bgm = {ctx, master, timer:null};
   playChord();
-  btn.classList.add("on"); btn.title = "BGMを止める";
+
+  // --- 風（フィルタを通したノイズ、ゆっくり揺れる） ---
+  const noiseBuf = ctx.createBuffer(1, ctx.sampleRate*3, ctx.sampleRate);
+  const nd = noiseBuf.getChannelData(0);
+  let last=0;
+  for(let i=0;i<nd.length;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; nd[i]=last*3.2; }
+  const wind = ctx.createBufferSource(); wind.buffer=noiseBuf; wind.loop=true;
+  const windFilter = ctx.createBiquadFilter(); windFilter.type="bandpass";
+  windFilter.frequency.value=480; windFilter.Q.value=0.6;
+  const windGain = ctx.createGain(); windGain.gain.value=0.05;
+  const lfo = ctx.createOscillator(); lfo.frequency.value=0.07;
+  const lfoGain = ctx.createGain(); lfoGain.gain.value=0.028;
+  lfo.connect(lfoGain); lfoGain.connect(windGain.gain);
+  wind.connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
+  wind.start(); lfo.start();
+
+  // --- 鳥のさえずり ---
+  function chirp(t0, baseFreq, pan){
+    // 1音: 上がって下がる周波数スイープ＋倍音、短い包絡
+    const dur = 0.09 + Math.random()*0.09;
+    const osc = ctx.createOscillator(); osc.type="sine";
+    const f = baseFreq * (0.92 + Math.random()*0.2);
+    osc.frequency.setValueAtTime(f*0.82, t0);
+    osc.frequency.exponentialRampToValueAtTime(f*1.18, t0+dur*0.35);
+    osc.frequency.exponentialRampToValueAtTime(f*0.9, t0+dur);
+    const harm = ctx.createOscillator(); harm.type="sine";
+    harm.frequency.setValueAtTime(f*1.64, t0);
+    harm.frequency.exponentialRampToValueAtTime(f*2.2, t0+dur*0.35);
+    harm.frequency.exponentialRampToValueAtTime(f*1.7, t0+dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.055, t0+dur*0.25);
+    g.gain.linearRampToValueAtTime(0, t0+dur);
+    const hg = ctx.createGain(); hg.gain.value=0.18;
+    let out = g;
+    if(ctx.createStereoPanner){
+      const panner = ctx.createStereoPanner(); panner.pan.value = pan;
+      g.connect(panner); out = panner;
+    }
+    osc.connect(g); harm.connect(hg); hg.connect(g);
+    out.connect(master);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+    harm.start(t0); harm.stop(t0+dur+0.02);
+  }
+  function phrase(){
+    if(!bgm) return;
+    const base = 2600 + Math.random()*1500;          // 鳥ごとに音程が違う
+    const pan = Math.random()*1.4 - 0.7;             // 左右の位置
+    const notes = 2 + Math.floor(Math.random()*5);   // 2〜6音のフレーズ
+    let t = ctx.currentTime + 0.05;
+    for(let i=0;i<notes;i++){
+      chirp(t, base, pan);
+      t += 0.13 + Math.random()*0.16;
+      if(Math.random()<0.25) t += 0.22;              // たまに間を空ける
+    }
+    // 次のさえずりまで 1.2〜5.5秒（たまに遠くの鳥が重なる）
+    bgm.timers.push(setTimeout(phrase, 1200 + Math.random()*4300));
+    if(Math.random()<0.3) bgm.timers.push(setTimeout(phrase, 400 + Math.random()*900));
+  }
+  bgm.timers.push(setTimeout(phrase, 600));
+  updateBgmBtn();
+}
+function stopBGM(){
+  if(!bgm) return;
+  const {ctx, master, timers} = bgm; bgm = null;
+  timers.forEach(clearTimeout);
+  master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.9);
+  setTimeout(()=>ctx.close(), 1100);
+}
+function toggleBGM(){
+  bgmEnabled = !bgmEnabled;
+  localStorage.setItem("handover-bgm", bgmEnabled ? "on" : "off");
+  if(bgmEnabled) startBGM(); else stopBGM();
+  updateBgmBtn();
 }
 
 /* ============================================================
    認証・初期化
    ============================================================ */
+/* ---------- リアルタイム反映（Supabase Realtime） ---------- */
+let realtimeChannel = null;
+let realtimeTimer = null;
+function scheduleRealtimeReload(){
+  clearTimeout(realtimeTimer);
+  realtimeTimer = setTimeout(()=>{
+    const modalOpen = document.querySelector(".modalBack.show");
+    const ae = document.activeElement;
+    const typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id!=="searchBox";
+    if(modalOpen || typing){ scheduleRealtimeReload(); return; } // 入力中は邪魔しない
+    if($("appView").style.display==="block") reloadAll(true);
+  }, 450);
+}
+function startRealtime(){
+  if(demoMode || !sb || realtimeChannel) return;
+  realtimeChannel = sb.channel("handover-board");
+  for(const table of Object.values(TABLES)){
+    realtimeChannel.on("postgres_changes", {event:"*", schema:"public", table},
+      ()=>scheduleRealtimeReload());
+  }
+  realtimeChannel.subscribe();
+}
+function stopRealtime(){
+  if(realtimeChannel && sb){ sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+}
 function showApp(){
   $("loginView").style.display = "none";
   $("appView").style.display = "block";
@@ -1074,14 +1534,14 @@ async function doLogin(){
   try{
     const {error} = await sb.auth.signInWithPassword({email, password});
     if(error) throw error;
-    showApp(); await reloadAll(true);
+    showApp(); await reloadAll(true); startRealtime();
   }catch(e){
     $("loginError").textContent = "ログインできませんでした。パスワードを確認してください。";
     console.error(e);
   }finally{ btn.disabled = false; btn.textContent = "ログイン"; }
 }
 async function doLogout(){
-  if(bgm) toggleBGM();
+  stopBGM(); stopRealtime();
   if(!demoMode && sb) await sb.auth.signOut();
   showLogin();
 }
@@ -1092,6 +1552,10 @@ function bindStaticEvents(){
   $("logoutBtn").onclick = doLogout;
   $("reloadBtn").onclick = ()=>reloadAll(false);
   $("bgmBtn").onclick = toggleBGM;
+  updateBgmBtn();
+  const bgmKick = ()=>{ startBGM(); };
+  document.addEventListener("pointerdown", bgmKick);
+  document.addEventListener("keydown", bgmKick);
   document.querySelectorAll("#tabs .tab").forEach(t=>{
     t.onclick = ()=>{ state.tab = t.dataset.tab; render(); };
   });
@@ -1135,6 +1599,47 @@ function bindStaticEvents(){
       $("photoViewer").classList.remove("show");
     }
   });
+  // シートを下に引いて閉じる（apple-design: 指に追従・勢いで判定・バネで戻る）
+  document.querySelectorAll(".modal").forEach(modal=>{
+    let startY=0, dy=0, tracking=false, hist=[];
+    modal.addEventListener("pointerdown", ev=>{
+      if(modal.scrollTop>0) return;
+      const rect = modal.getBoundingClientRect();
+      if(ev.clientY-rect.top>64) return; // 上部をつかんだときだけ
+      if(ev.target.closest("button,input,select,textarea")) return;
+      startY=ev.clientY; dy=0; tracking=true;
+      hist=[{y:ev.clientY,t:performance.now()}];
+      modal.style.transition="none";
+    });
+    modal.addEventListener("pointermove", ev=>{
+      if(!tracking) return;
+      dy = Math.max(0, ev.clientY-startY);
+      modal.style.transform = `translateY(${dy}px)`;
+      hist.push({y:ev.clientY,t:performance.now()});
+      if(hist.length>6) hist.shift();
+    });
+    const finish = ()=>{
+      if(!tracking) return;
+      tracking=false;
+      modal.style.transition="";
+      const now=performance.now();
+      const old = hist.find(h=>now-h.t>=60) || hist[0];
+      const velocity = old && now>old.t ? (hist[hist.length-1].y-old.y)/((now-old.t)/1000) : 0;
+      const projected = dy + (velocity/1000)*0.998/(1-0.998)*0.12;
+      if(projected>130){
+        modal.style.transform="";
+        modal.closest(".modalBack").classList.remove("show");
+      }else if(dy>0 && modal.animate && !reducedMotion()){
+        modal.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(0)"}],
+          {duration:380, easing:"cubic-bezier(.32,.72,0,1)"}).onfinish=()=>{ modal.style.transform=""; };
+      }else{
+        modal.style.transform="";
+      }
+      dy=0;
+    };
+    modal.addEventListener("pointerup", finish);
+    modal.addEventListener("pointercancel", finish);
+  });
   // 画面に戻ってきたら最新化（定例の当日生成もここで拾う）
   document.addEventListener("visibilitychange", ()=>{
     if(!document.hidden && $("appView").style.display==="block") reloadAll(true);
@@ -1146,7 +1651,7 @@ async function init(){
   if(demoMode){ showLogin(); return; }
   sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY);
   const {data} = await sb.auth.getSession();
-  if(data && data.session){ showApp(); await reloadAll(true); }
+  if(data && data.session){ showApp(); await reloadAll(true); startRealtime(); }
   else showLogin();
 }
 init();

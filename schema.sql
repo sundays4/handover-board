@@ -1,5 +1,5 @@
 -- ============================================================
--- シフト引き継ぎボード 共有ウェブアプリ用スキーマ
+-- 引継ボード 共有ウェブアプリ用スキーマ
 -- Supabase ダッシュボード > SQL Editor に貼って実行してください。
 -- レストラン予約台帳と同じ Supabase プロジェクトに追加する前提です。
 -- テーブル名は handover_ 始まりで、予約台帳のテーブルとは衝突しません。
@@ -44,7 +44,7 @@ create table if not exists public.handover_recurring (
 
 -- カード（引き継ぎ／完了／ルール）。
 -- status: new=追加分 / todo=未対応 / doing=対応中 / done=完了 / rule=ルール一覧の項目
--- 写真は最大3枚、圧縮済み JPEG の data URL を photos(jsonb 配列) に入れます（v1）。
+-- 写真は最大3枚。v1.1からは Storage バケット handover-photos のパスを photos(jsonb 配列) に入れます（旧data URLも表示可）。
 create table if not exists public.handover_cards (
   id uuid primary key default gen_random_uuid(),
   category text not null default '',
@@ -138,3 +138,121 @@ grant select, insert, update, delete on public.handover_rule_categories to authe
 grant select, insert, update, delete on public.handover_recurring       to authenticated;
 grant select, insert, update, delete on public.handover_cards           to authenticated;
 grant select, insert, update, delete on public.handover_history         to authenticated;
+
+-- ============================================================
+-- v1.1 追加分（2026-12-27）
+-- 写真Storage／リアルタイム反映／定例の自動生成（pg_cron）
+-- 既存テーブル・既存データ（reservations等）には触れません。
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- 写真用 private バケット（ログイン済みだけ読み書き可）
+-- photos(jsonb) には Storage のパス（例 cards/xxxx.jpg）を入れます。
+-- 旧形式（data URL）も画面側でそのまま表示できます。
+-- ------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('handover-photos', 'handover-photos', false)
+on conflict (id) do update set public = false;
+
+drop policy if exists "handover photos select" on storage.objects;
+drop policy if exists "handover photos insert" on storage.objects;
+drop policy if exists "handover photos update" on storage.objects;
+drop policy if exists "handover photos delete" on storage.objects;
+
+create policy "handover photos select" on storage.objects
+  for select to authenticated using (bucket_id = 'handover-photos');
+create policy "handover photos insert" on storage.objects
+  for insert to authenticated with check (bucket_id = 'handover-photos');
+create policy "handover photos update" on storage.objects
+  for update to authenticated using (bucket_id = 'handover-photos')
+  with check (bucket_id = 'handover-photos');
+create policy "handover photos delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'handover-photos');
+
+-- ------------------------------------------------------------
+-- リアルタイム反映：handover_* 5テーブルを publication に追加
+-- （既に追加済みのテーブルは飛ばします）
+-- ------------------------------------------------------------
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'handover_cards','handover_destinations','handover_rule_categories',
+    'handover_recurring','handover_history'
+  ] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+exception when others then
+  raise notice 'realtime publication への追加をスキップしました: %', sqlerrm;
+end $$;
+
+-- ------------------------------------------------------------
+-- 定例カードの自動生成（毎日 0:05 JST = UTC 15:05）
+-- 誰もアプリを開いていなくてもボードへ出ます。
+-- 画面側の当日生成は保険として残してあります（二重にはなりません）。
+-- ------------------------------------------------------------
+create or replace function public.handover_generate_recurring()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  today_jst date := (now() at time zone 'Asia/Tokyo')::date;
+  rec record;
+  new_id uuid;
+begin
+  for rec in
+    select * from public.handover_recurring
+    where active
+      and (last_generated_on is null or last_generated_on <> today_jst)
+      and (
+        recurrence = 'daily'
+        or (recurrence = 'weekly'  and weekday = extract(dow from today_jst)::integer)
+        or (recurrence = 'monthly' and day_of_month = extract(day from today_jst)::integer)
+      )
+  loop
+    if not exists (
+      select 1 from public.handover_cards
+      where recurring_id = rec.id and generated_on = today_jst
+    ) then
+      insert into public.handover_cards
+        (category, destination, content, priority, author, assignee, deadline,
+         status, photos, recurring_id, generated_on)
+      values
+        (rec.category, '全員', rec.content, rec.priority, rec.author, rec.assignee,
+         today_jst, 'new', '[]'::jsonb, rec.id, today_jst)
+      returning id into new_id;
+      insert into public.handover_history (action, summary, card_id)
+      values ('定例', '定例「' || rec.content || '」がボードに出ました', new_id);
+    end if;
+    update public.handover_recurring
+       set last_generated_on = today_jst, updated_at = now(), version = version + 1
+     where id = rec.id;
+  end loop;
+end;
+$$;
+
+-- pg_cron が使える環境だけジョブ登録（使えなくてもSQL全体は失敗しません）
+do $$
+begin
+  create extension if not exists pg_cron;
+  -- 同名ジョブがあれば作り直す
+  if exists (select 1 from cron.job where jobname = 'handover-recurring-daily') then
+    perform cron.unschedule('handover-recurring-daily');
+  end if;
+  perform cron.schedule(
+    'handover-recurring-daily',
+    '5 15 * * *',  -- UTC 15:05 = JST 0:05
+    $job$select public.handover_generate_recurring()$job$
+  );
+exception when others then
+  raise notice 'pg_cron の設定をスキップしました（定例はアプリを開いたときに生成されます）: %', sqlerrm;
+end $$;
