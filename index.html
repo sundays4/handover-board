@@ -91,17 +91,20 @@ nav.tabs::-webkit-scrollbar{display:none}
 .card:active{transform:scale(.985)}
 .card.dragging{transition:none;box-shadow:0 14px 34px rgba(0,0,0,.16);opacity:.96;position:relative;z-index:5}
 .card.urgent{border-left:4px solid var(--red)}
+.card.overdue{border-left:4px solid var(--red)}
+.card.dueToday{border-left:4px solid #e8890c}
 .card .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:5px}
 .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(120,120,128,.12);color:var(--ink)}
 .tag.dest{background:var(--ink);color:#fff}
 .tag.urgentTag{background:var(--red);color:#fff}
 .tag.deadline{background:#fff4e0;color:#8a5a00}
 .tag.deadline.over{background:var(--red);color:#fff}
+.tag.deadline.today{background:#fdebd3;color:#9a4a00;font-weight:700}
 .tag.recurring{background:#e6f6ea;color:#1d7a3a}
 .card .content{font-size:15px;white-space:pre-wrap;word-break:break-word}
 .card .who{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
 .card .photos{display:flex;gap:6px;margin-top:8px}
-.card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
 .moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .moveRow button{flex:1;min-width:70px;padding:7px 4px;border-radius:980px;background:rgba(0,113,227,.08);
   font-size:12.5px;font-weight:600;color:var(--accent)}
@@ -171,6 +174,23 @@ nav.tabs::-webkit-scrollbar{display:none}
 #photoViewer{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
 #photoViewer.show{display:flex}
 #photoViewer img{max-width:100%;max-height:100%;border-radius:14px}
+.viewerBtn{position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16);
+  color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;z-index:2}
+#viewerClose{top:calc(14px + env(safe-area-inset-top));right:14px}
+#viewerPrev{left:12px;top:50%;transform:translateY(-50%)}
+#viewerNext{right:12px;top:50%;transform:translateY(-50%)}
+#viewerPrev:active,#viewerNext:active{transform:translateY(-50%) scale(.94)}
+#viewerCount{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  color:#fff;font-size:13px;font-weight:600;background:rgba(255,255,255,.16);padding:3px 12px;border-radius:999px}
+.templates{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.templateChip{padding:6px 11px;border-radius:980px;background:rgba(0,113,227,.08);color:var(--accent);
+  font-size:12.5px;font-weight:600;border:1px solid rgba(0,113,227,.18)}
+.archiveToggle{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);
+  font-weight:600;margin:0 0 12px;cursor:pointer}
+.archiveToggle input{width:17px;height:17px;accent-color:var(--accent)}
+.snapRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);
+  border-radius:14px;padding:9px 13px;margin-bottom:7px}
+.snapRow .grow{flex:1;font-weight:600}
 .versionNote{text-align:center;color:var(--muted);font-size:11.5px;margin-top:18px}
 /* カレンダー（月間表） */
 .calHead{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
@@ -260,7 +280,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.3（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.4（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -268,7 +288,8 @@ nav.tabs::-webkit-scrollbar{display:none}
 <div class="modalBack" id="cardModalBack">
   <div class="modal" role="dialog" aria-modal="true">
     <h2 id="cardModalTitle">引き継ぎを追加</h2>
-    <div class="field"><label>内容 *</label><textarea id="fContent" placeholder="引き継ぎ内容"></textarea></div>
+    <div class="field"><label>内容 *</label><textarea id="fContent" placeholder="引き継ぎ内容"></textarea>
+      <div class="templates" id="templateChips"></div></div>
     <div class="twoCol">
       <div class="field"><label>宛先</label><select id="fDestination"></select></div>
       <div class="field"><label>区分</label><input id="fCategory" list="categoryList" placeholder="例：予約・設備・清掃">
@@ -341,7 +362,13 @@ nav.tabs::-webkit-scrollbar{display:none}
 
 <div id="initError"><h2>読み込みに失敗しました</h2><p id="initErrorMsg"></p>
   <button class="primaryBtn" onclick="location.reload()">再試行</button></div>
-<div id="photoViewer"><img id="photoViewerImg" alt="写真"></div>
+<div id="photoViewer">
+  <button class="viewerBtn" id="viewerClose" aria-label="閉じる">×</button>
+  <button class="viewerBtn" id="viewerPrev" aria-label="前の写真">‹</button>
+  <img id="photoViewerImg" alt="写真">
+  <button class="viewerBtn" id="viewerNext" aria-label="次の写真">›</button>
+  <div id="viewerCount"></div>
+</div>
 <div id="toast"></div>
 <script>
 "use strict";
@@ -362,13 +389,24 @@ let sb = null;
 const STATUS = { new:"追加分", todo:"未対応", doing:"対応中", done:"完了", rule:"ルール" };
 const WEEKDAYS = ["日","月","火","水","木","金","土"];
 const DEFAULT_DESTINATIONS = ["早番","中番","遅番","日勤","夜勤","レストラン","ルール","全員"];
+/* 定型文（追加・変更はここを編集） */
+const TEMPLATES = [
+  "○○号室 ○時チェックアウト",
+  "○○様 ○時に来館予定",
+  "要確認：",
+  "対応済み、様子見",
+  "業者連絡済み、返答待ち",
+  "忘れ物：○○（フロントで保管）"
+];
 
 let state = {
   tab: "board",
   destFilter: "すべて",
   phoneCol: "new",
   search: "",
-  cards: [], destinations: [], ruleCategories: [], recurring: [], history: []
+  cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
+  snapshots: [], snapshotsLoaded: false, snapshotsUnavailable: false,
+  showArchivedDone: false
 };
 let editingCard = null;
 let aiPreview = null;        // AI整理の提案（承認前）
@@ -420,13 +458,13 @@ function demoSeed(){
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:1,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now},
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:15,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now}
     ],
-    cards: [], history: []
+    cards: [], history: [], snapshots: []
   };
 }
 function demoLoad(){
   try{
     const raw = store.get(DEMO_KEY);
-    if(raw) return JSON.parse(raw);
+    if(raw){ const db = JSON.parse(raw); if(!db.snapshots) db.snapshots = []; return db; }
   }catch(e){}
   const seed = demoSeed();
   store.set(DEMO_KEY, JSON.stringify(seed));
@@ -438,7 +476,7 @@ let demoDB = null;
 const TABLES = {
   cards:"handover_cards", destinations:"handover_destinations",
   ruleCategories:"handover_rule_categories", recurring:"handover_recurring",
-  history:"handover_history"
+  history:"handover_history", snapshots:"handover_snapshots"
 };
 
 async function dbLoadAll(){
@@ -448,6 +486,8 @@ async function dbLoadAll(){
     state.cards = [...demoDB.cards]; state.destinations = [...demoDB.destinations];
     state.ruleCategories = [...demoDB.ruleCategories]; state.recurring = [...demoDB.recurring];
     state.history = [...demoDB.history];
+    state.snapshots = demoDB.snapshots.map(x=>({id:x.id,taken_on:x.taken_on,created_at:x.created_at}));
+    state.snapshotsLoaded = true; state.snapshotsUnavailable = false;
     return;
   }
   const [cards,dests,cats,recs,hist] = await Promise.all([
@@ -513,6 +553,7 @@ async function reloadAll(silent){
   try{
     await dbLoadAll();
     await generateRecurringCards();
+    await ensureDailySnapshot();
     render();
     resolvePhotoUrls();
     if(!silent) toast("再読み込みしました");
@@ -573,12 +614,36 @@ function destNames(){ return state.destinations.map(d=>d.name); }
 function visibleCards(list){
   return list.filter(c=> state.destFilter==="すべて" || c.destination===state.destFilter);
 }
+function deadlineState(c){
+  if(!c.deadline || c.status==="done" || c.status==="rule") return "";
+  const today = todayJST();
+  if(c.deadline < today) return "overdue";
+  if(c.deadline === today) return "dueToday";
+  return "";
+}
 function deadlineTag(c){
   if(!c.deadline) return "";
+  const st = deadlineState(c);
+  const d = c.deadline.slice(5).replace("-","/");
+  const label = st==="overdue" ? `${d} 期限切れ` : st==="dueToday" ? "今日まで" : `${d} まで`;
+  const cls = st==="overdue" ? " over" : st==="dueToday" ? " today" : "";
+  return `<span class="tag deadline${cls}">${esc(label)}</span>`;
+}
+/* 列内の並び: 期限切れ→今日→期限が近い順→期限なし（同順位は元の並びを維持） */
+function sortByDeadline(list){
   const today = todayJST();
-  const over = c.deadline < today && c.status!=="done" && c.status!=="rule";
-  const label = c.deadline.slice(5).replace("-","/") + (over ? " 期限切れ" : " まで");
-  return `<span class="tag deadline${over?" over":""}">${esc(label)}</span>`;
+  const rank = c => !c.deadline ? 3 : c.deadline < today ? 0 : c.deadline === today ? 1 : 2;
+  return list.map((c,i)=>[c,i]).sort((a,b)=>{
+    const ra=rank(a[0]), rb=rank(b[0]);
+    if(ra!==rb) return ra-rb;
+    if(ra===2 && a[0].deadline!==b[0].deadline) return a[0].deadline < b[0].deadline ? -1 : 1;
+    return a[1]-b[1];
+  }).map(x=>x[0]);
+}
+function isArchivedDone(c){
+  if(c.status!=="done") return false;
+  const t = new Date(c.updated_at || c.created_at).getTime();
+  return !isNaN(t) && Date.now() - t > 7*24*60*60*1000;
 }
 function isDataPhoto(p){ return typeof p==="string" && p.startsWith("data:"); }
 function photoSrc(p){
@@ -602,7 +667,8 @@ async function resolvePhotoUrls(){
   }catch(e){ console.error("写真URL取得失敗", e); }
 }
 function cardHTML(c, opts={}){
-  const photos = (c.photos||[]).map(p=>photoSrc(p)).filter(Boolean).map(src=>`<img src="${esc(src)}" alt="写真">`).join("");
+  const photos = (c.photos||[]).map(p=>photoSrc(p)).filter(Boolean)
+    .map((src,i)=>`<img src="${esc(src)}" alt="写真" data-photo-idx="${i}">`).join("");
   const who = [
     c.author ? `記入：${esc(c.author)}` : "",
     c.assignee ? `担当：${esc(c.assignee)}` : "",
@@ -618,7 +684,8 @@ function cardHTML(c, opts={}){
     else btns.push(`<button data-move="todo" data-id="${c.id}">未対応に戻す</button>`);
     move = `<div class="moveRow">${btns.join("")}</div>`;
   }
-  return `<article class="card${c.priority==="urgent"?" urgent":""}" data-card="${c.id}" draggable="${c.status!=="rule" && c.status!=="done"}">
+  const dst = deadlineState(c);
+  return `<article class="card${c.priority==="urgent"?" urgent":""}${dst?" "+dst:""}" data-card="${c.id}" draggable="${c.status!=="rule" && c.status!=="done"}">
     <div class="meta">
       <span class="tag dest">${esc(c.destination)}</span>
       ${c.category?`<span class="tag">${esc(c.category)}</span>`:""}
@@ -652,7 +719,7 @@ function renderBoard(){
   const switcher = `<div id="colSwitch">${cols.map(s=>
     `<button data-col="${s}" class="${state.phoneCol===s?"active":""}">${STATUS[s]}（${counts[s]}）</button>`).join("")}</div>`;
   const board = `<div class="board">${cols.map(s=>{
-    const list = visibleCards(state.cards.filter(c=>c.status===s));
+    const list = sortByDeadline(visibleCards(state.cards.filter(c=>c.status===s)));
     return `<section class="column${state.phoneCol===s?" showCol":""}" data-col="${s}">
       <h2>${STATUS[s]}<span class="cnt">${list.length}</span></h2>
       ${list.length ? list.map(c=>cardHTML(c)).join("") : `<div class="empty">まだありません</div>`}
@@ -661,10 +728,14 @@ function renderBoard(){
   return switcher + board;
 }
 function renderDone(){
-  const list = visibleCards(state.cards.filter(c=>c.status==="done"));
+  const all = visibleCards(state.cards.filter(c=>c.status==="done"));
+  const archived = all.filter(isArchivedDone);
+  const list = state.showArchivedDone ? all : all.filter(c=>!isArchivedDone(c));
   return `<div class="panel"><h2>完了（${list.length}件）</h2>
+    <label class="archiveToggle"><input type="checkbox" id="archiveToggle" ${state.showArchivedDone?"checked":""}>
+      アーカイブも表示（完了から7日より前 ${archived.length}件）</label>
     ${list.length ? `<div class="listGrid">${list.map(c=>cardHTML(c)).join("")}</div>`
-                   : `<div class="empty">完了した引き継ぎはまだありません</div>`}
+                   : `<div class="empty">${archived.length ? "直近7日の完了はありません（アーカイブにあります）" : "完了した引き継ぎはまだありません"}</div>`}
   </div>`;
 }
 function renderRules(){
@@ -891,9 +962,27 @@ function renderRecurring(){
 }
 function renderHistory(){
   const list = state.history;
+  let backup;
+  if(state.snapshotsUnavailable){
+    backup = `<div class="fixedNote">自動バックアップはまだ有効ではありません（schema.sql の v1.4 追加分を実行すると有効になります）。</div>`;
+  }else if(!state.snapshotsLoaded){
+    backup = `<div class="empty">読み込み中…</div>`;
+  }else if(!state.snapshots.length){
+    backup = `<div class="empty">バックアップはまだありません</div>`;
+  }else{
+    backup = state.snapshots.map(sn=>`<div class="snapRow">
+      <span class="grow">${esc(sn.taken_on.replaceAll("-","/"))} のバックアップ</span>
+      <button class="miniBtn" data-snap-download="${sn.id}">CSVダウンロード</button>
+      <button class="miniBtn danger" data-snap-restore="${sn.id}">この時点に戻す</button>
+    </div>`).join("");
+  }
   return `<div class="panel"><h2>変更履歴</h2>
     ${list.length ? list.map(h=>`<div class="histRow"><time>${fmtDateTime(h.created_at)}</time>${esc(h.summary)}</div>`).join("")
                    : `<div class="empty">履歴はまだありません</div>`}
+    <h3>自動バックアップ一覧</h3>
+    <div class="fixedNote">毎日、最初に開いたときに1回保存します（直近30日分）。戻す前に現状も保存します。</div>
+    <div style="height:8px"></div>
+    ${backup}
   </div>`;
 }
 function renderSearch(){
@@ -925,6 +1014,7 @@ function render(){
   else if(state.tab==="rules") area.innerHTML = renderRules();
   else if(state.tab==="recurring") area.innerHTML = renderRecurring();
   else if(state.tab==="history"){
+    if(!state.snapshotsLoaded && !snapshotsLoading) loadSnapshotList().then(()=>{ if(state.tab==="history") render(); });
     area.innerHTML = renderHistory();
     if(state.history.length) store.set("handover-history-seen", state.history[0].created_at);
   }
@@ -1015,6 +1105,14 @@ function attachCardSwipe(el){
 }
 function bindMainEvents(){
   const area = $("mainArea");
+  const archTgl = $("archiveToggle");
+  if(archTgl) archTgl.onchange = ()=>{ state.showArchivedDone = archTgl.checked; render(); };
+  area.querySelectorAll("[data-snap-download]").forEach(btn=>{
+    btn.onclick = ()=>downloadSnapshot(btn.dataset.snapDownload);
+  });
+  area.querySelectorAll("[data-snap-restore]").forEach(btn=>{
+    btn.onclick = ()=>restoreSnapshot(btn.dataset.snapRestore);
+  });
   area.querySelectorAll("[data-col]").forEach(btn=>{
     if(btn.tagName==="BUTTON") btn.onclick = ()=>{ state.phoneCol = btn.dataset.col; render(); };
   });
@@ -1026,7 +1124,11 @@ function bindMainEvents(){
       if(el.dataset.swiped) return;
       if(ev.target.closest("[data-move]")) return;
       const img = ev.target.closest(".photos img");
-      if(img){ $("photoViewerImg").src = img.src; $("photoViewer").classList.add("show"); return; }
+      if(img){
+        const srcs = [...el.querySelectorAll(".photos img")].map(x=>x.src);
+        openPhotoViewer(srcs, Number(img.dataset.photoIdx)||0);
+        return;
+      }
       const card = state.cards.find(c=>c.id===el.dataset.card);
       if(card) openCardModal(card);
     };
@@ -1208,7 +1310,9 @@ function refreshDestSelect(selected){
   toggleRuleCatField();
 }
 function toggleRuleCatField(){
-  $("ruleCatField").style.display = $("fDestination").value==="ルール" ? "block" : "none";
+  const isRule = $("fDestination").value==="ルール";
+  $("ruleCatField").style.display = isRule ? "block" : "none";
+  $("templateChips").style.display = isRule ? "none" : "flex";
 }
 function renderPhotoEdit(){
   const box = $("photoEdit");
@@ -1219,6 +1323,13 @@ function renderPhotoEdit(){
     + (editingPhotos.length<3 ? `<button type="button" class="addPhotoBtn" id="addPhotoBtn">＋ 写真<br>（${editingPhotos.length}/3）</button>` : "");
   box.querySelectorAll("[data-del-ph]").forEach(b=>{
     b.onclick = ()=>{ editingPhotos.splice(Number(b.dataset.delPh),1); renderPhotoEdit(); };
+  });
+  box.querySelectorAll(".ph img").forEach((img,i)=>{
+    img.style.cursor = "zoom-in";
+    img.onclick = ()=>{
+      const srcs = editingPhotos.map(p=>photoSrc(p)).filter(Boolean);
+      openPhotoViewer(srcs, Math.min(i, srcs.length-1));
+    };
   });
   const add = $("addPhotoBtn");
   if(add) add.onclick = ()=>$("photoInput").click();
@@ -1441,6 +1552,205 @@ async function deleteRec(){
   }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
 }
 
+
+/* ============================================================
+   自動バックアップ（毎日1回スナップショット・直近30日分）
+   handover_snapshots テーブル未作成時は静かにスキップする。
+   ============================================================ */
+let snapshotCheckedOn = null;
+let snapshotInFlight = false;
+let snapshotsLoading = false;
+function snapshotData(){
+  const copy = a => JSON.parse(JSON.stringify(a));
+  return {
+    version: 1, taken_at: new Date().toISOString(),
+    cards: copy(state.cards), destinations: copy(state.destinations),
+    ruleCategories: copy(state.ruleCategories), recurring: copy(state.recurring)
+  };
+}
+function isMissingTableError(e){
+  const m = String((e && (e.code || e.message)) || "");
+  return m.includes("42P01") || m.includes("PGRST205") || m.includes("handover_snapshots");
+}
+async function loadSnapshotList(){
+  if(snapshotsLoading) return;
+  snapshotsLoading = true;
+  try{
+    if(demoMode){
+      demoDB = demoDB || demoLoad();
+      state.snapshots = [...demoDB.snapshots]
+        .sort((a,b)=>a.taken_on<b.taken_on?1:-1)
+        .map(x=>({id:x.id,taken_on:x.taken_on,created_at:x.created_at}));
+      state.snapshotsUnavailable = false;
+    }else{
+      const {data,error} = await sb.from(TABLES.snapshots)
+        .select("id,taken_on,created_at").order("taken_on",{ascending:false}).limit(30);
+      if(error) throw error;
+      state.snapshots = data; state.snapshotsUnavailable = false;
+    }
+  }catch(e){
+    if(isMissingTableError(e)) state.snapshotsUnavailable = true;
+    else console.error("バックアップ一覧の取得失敗", e);
+  }finally{
+    snapshotsLoading = false;
+    state.snapshotsLoaded = true;
+  }
+}
+async function pruneSnapshots(){
+  try{
+    if(demoMode){
+      demoDB.snapshots.sort((a,b)=>a.taken_on<b.taken_on?1:-1);
+      demoDB.snapshots = demoDB.snapshots.slice(0,30);
+      demoSave(demoDB);
+    }else{
+      const {data,error} = await sb.from(TABLES.snapshots)
+        .select("id").order("taken_on",{ascending:false});
+      if(error) throw error;
+      const old = (data||[]).slice(30).map(x=>x.id);
+      if(old.length) await sb.from(TABLES.snapshots).delete().in("id", old);
+    }
+  }catch(e){ console.error("古いバックアップの削除失敗", e); }
+}
+async function ensureDailySnapshot(){
+  const today = todayJST();
+  if(snapshotInFlight || snapshotCheckedOn === today) return;
+  snapshotInFlight = true;
+  try{
+    if(demoMode){
+      demoDB = demoDB || demoLoad();
+      if(!demoDB.snapshots.some(x=>x.taken_on===today)){
+        demoDB.snapshots.push({id:uid(), taken_on:today, data:snapshotData(),
+          created_at:new Date().toISOString()});
+        demoSave(demoDB);
+        await pruneSnapshots();
+      }
+      snapshotCheckedOn = today;
+      await loadSnapshotList();
+      return;
+    }
+    if(!sb) return;
+    const {error} = await sb.from(TABLES.snapshots)
+      .insert({taken_on:today, data:snapshotData()});
+    if(error){
+      if(String(error.code)==="23505"){ snapshotCheckedOn = today; await loadSnapshotList(); return; } // 今日分は取得済み
+      throw error;
+    }
+    snapshotCheckedOn = today;
+    await pruneSnapshots();
+    await loadSnapshotList();
+  }catch(e){
+    if(isMissingTableError(e)){ state.snapshotsUnavailable = true; state.snapshotsLoaded = true; }
+    else console.error("自動バックアップ失敗", e);
+  }finally{ snapshotInFlight = false; }
+}
+async function fetchSnapshot(id){
+  if(demoMode){
+    const sn = (demoDB.snapshots||[]).find(x=>x.id===id);
+    if(!sn) throw new Error("バックアップが見つかりません");
+    return sn;
+  }
+  const {data,error} = await sb.from(TABLES.snapshots)
+    .select("id,taken_on,data,created_at").eq("id",id).single();
+  if(error) throw error;
+  return data;
+}
+async function downloadSnapshot(id){
+  try{
+    const sn = await fetchSnapshot(id);
+    const cards = (sn.data && sn.data.cards) || [];
+    const cell = v => '"' + String(v ?? "").replaceAll('"','""') + '"';
+    const rows = [["状態","宛先","区分","内容","記入者","担当者","期限","優先度","作成日時","更新日時"]];
+    for(const c of cards) rows.push([STATUS[c.status]||c.status, c.destination, c.category, c.content,
+      c.author, c.assignee, c.deadline||"", c.priority==="urgent"?"緊急":"通常", c.created_at, c.updated_at]);
+    const csv = "﻿" + rows.map(r=>r.map(cell).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+    a.download = `引継ボード_バックアップ_${sn.taken_on}.csv`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  }catch(e){ console.error(e); toast("ダウンロードに失敗しました：" + (e.message||e)); }
+}
+async function savePreRestoreSnapshot(){
+  // 戻す直前の現状を今日分として保存（今日分があれば上書き＝戻す直前が最新になる）
+  const today = todayJST();
+  if(demoMode){
+    demoDB.snapshots = demoDB.snapshots.filter(x=>x.taken_on!==today);
+    demoDB.snapshots.push({id:uid(), taken_on:today, data:snapshotData(),
+      created_at:new Date().toISOString()});
+    demoSave(demoDB);
+    return;
+  }
+  const {error} = await sb.from(TABLES.snapshots)
+    .upsert({taken_on:today, data:snapshotData()}, {onConflict:"taken_on"});
+  if(error) throw error;
+}
+async function restoreSnapshot(id){
+  let sn;
+  try{ sn = await fetchSnapshot(id); }
+  catch(e){ toast("バックアップを取得できませんでした：" + (e.message||e)); return; }
+  const d = sn.data || {};
+  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
+  try{
+    await savePreRestoreSnapshot();
+    if(demoMode){
+      const copy = a => JSON.parse(JSON.stringify(a||[]));
+      demoDB.cards = copy(d.cards); demoDB.destinations = copy(d.destinations);
+      demoDB.ruleCategories = copy(d.ruleCategories); demoDB.recurring = copy(d.recurring);
+      demoSave(demoDB);
+    }else{
+      // FKの都合でカード→定例→ルール項目→宛先の順に消し、逆順に入れる
+      for(const t of [TABLES.cards, TABLES.recurring, TABLES.ruleCategories, TABLES.destinations]){
+        const {error} = await sb.from(t).delete().neq("id","00000000-0000-0000-0000-000000000000");
+        if(error) throw error;
+      }
+      const inserts = [
+        [TABLES.destinations, d.destinations], [TABLES.ruleCategories, d.ruleCategories],
+        [TABLES.recurring, d.recurring], [TABLES.cards, d.cards]
+      ];
+      for(const [t,rows] of inserts){
+        if(rows && rows.length){
+          const {error} = await sb.from(t).insert(rows);
+          if(error) throw error;
+        }
+      }
+    }
+    snapshotCheckedOn = todayJST();
+    await reloadAll(true);
+    await addHistory("復元", `${sn.taken_on.replaceAll("-","/")} のバックアップに戻しました`);
+    state.tab = "history"; render();
+    toast("バックアップに戻しました");
+  }catch(e){
+    console.error(e);
+    toast("復元に失敗しました：" + (e.message||e));
+    await reloadAll(true);
+  }
+}
+
+/* ---------- 写真ビューア（拡大・複数枚送り） ---------- */
+let viewerPhotos = [], viewerIndex = 0;
+function showViewerPhoto(){
+  if(!viewerPhotos.length) return;
+  viewerIndex = Math.max(0, Math.min(viewerIndex, viewerPhotos.length-1));
+  $("photoViewerImg").src = viewerPhotos[viewerIndex];
+  $("viewerCount").textContent = `${viewerIndex+1} / ${viewerPhotos.length}`;
+  const multi = viewerPhotos.length > 1;
+  $("viewerPrev").style.display = multi ? "flex" : "none";
+  $("viewerNext").style.display = multi ? "flex" : "none";
+  $("viewerCount").style.display = multi ? "block" : "none";
+}
+function openPhotoViewer(srcs, index){
+  if(!srcs || !srcs.length) return;
+  viewerPhotos = srcs; viewerIndex = index || 0;
+  showViewerPhoto();
+  $("photoViewer").classList.add("show");
+}
+function closePhotoViewer(){ $("photoViewer").classList.remove("show"); }
+function viewerStep(dir){
+  if(viewerPhotos.length<2) return;
+  viewerIndex = (viewerIndex + dir + viewerPhotos.length) % viewerPhotos.length;
+  showViewerPhoto();
+}
+
 /* ============================================================
    BGM（WebAudio生成・初期ON・外部ファイルなし）
    鳥のさえずり（周波数スイープ合成）＋柔らかいパッド＋風。
@@ -1601,7 +1911,7 @@ function scheduleRealtimeReload(){
 function startRealtime(){
   if(demoMode || !sb || realtimeChannel) return;
   realtimeChannel = sb.channel("handover-board");
-  for(const table of Object.values(TABLES).filter(t=>t!==TABLES.history)){
+  for(const table of Object.values(TABLES).filter(t=>t!==TABLES.history && t!==TABLES.snapshots)){
     realtimeChannel.on("postgres_changes", {event:"*", schema:"public", table},
       ()=>scheduleRealtimeReload());
   }
@@ -1667,6 +1977,30 @@ function bindStaticEvents(){
     searchTimer = setTimeout(()=>{ state.search = e.target.value.trim(); render(); }, 180);
   });
   $("addBtn").onclick = ()=>openCardModal(null, state.tab==="rules" ? "ルール" : null);
+  $("templateChips").innerHTML = TEMPLATES.map(t=>
+    `<button type="button" class="templateChip" data-template="${esc(t)}">${esc(t)}</button>`).join("");
+  $("templateChips").addEventListener("click", e=>{
+    const chip = e.target.closest("[data-template]");
+    if(!chip) return;
+    const ta = $("fContent");
+    const cur = ta.value;
+    ta.value = cur ? cur + (cur.endsWith("\n") ? "" : "\n") + chip.dataset.template
+                   : chip.dataset.template;
+    ta.focus();
+    const ph = ta.value.indexOf("○○");
+    if(ph>=0) ta.setSelectionRange(ph, ph+2);
+  });
+  $("viewerClose").onclick = closePhotoViewer;
+  $("viewerPrev").onclick = e=>{ e.stopPropagation(); viewerStep(-1); };
+  $("viewerNext").onclick = e=>{ e.stopPropagation(); viewerStep(1); };
+  let viewerTouchX = null;
+  $("photoViewer").addEventListener("touchstart", e=>{ viewerTouchX = e.touches[0].clientX; }, {passive:true});
+  $("photoViewer").addEventListener("touchend", e=>{
+    if(viewerTouchX==null) return;
+    const dx = e.changedTouches[0].clientX - viewerTouchX;
+    viewerTouchX = null;
+    if(Math.abs(dx)>44) viewerStep(dx<0 ? 1 : -1);
+  }, {passive:true});
   $("fDestination").addEventListener("change", toggleRuleCatField);
   $("fPrioritySeg").querySelectorAll("button").forEach(b=>{
     b.onclick = ()=>setSeg("fPrioritySeg","p",b.dataset.p);
@@ -1689,12 +2023,16 @@ function bindStaticEvents(){
   for(const id of ["cardModalBack","recModalBack"]){
     $(id).addEventListener("click", e=>{ if(e.target===$(id)) backdropClose(id); });
   }
-  $("photoViewer").onclick = ()=>$("photoViewer").classList.remove("show");
+  $("photoViewer").onclick = e=>{ if(e.target===$("photoViewer")) closePhotoViewer(); };
   document.addEventListener("keydown", e=>{
     if(e.key==="Escape"){
       if($("cardModalBack").classList.contains("show")) requestCloseModal("cardModalBack");
       else if($("recModalBack").classList.contains("show")) requestCloseModal("recModalBack");
-      $("photoViewer").classList.remove("show");
+      closePhotoViewer();
+    }
+    if($("photoViewer").classList.contains("show")){
+      if(e.key==="ArrowLeft") viewerStep(-1);
+      if(e.key==="ArrowRight") viewerStep(1);
     }
   });
   // シートを下に引いて閉じる（apple-design: 指に追従・勢いで判定・バネで戻る）

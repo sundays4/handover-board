@@ -256,3 +256,23 @@ begin
 exception when others then
   raise notice 'pg_cron の設定をスキップしました（定例はアプリを開いたときに生成されます）: %', sqlerrm;
 end $$;
+
+-- ============================================================
+-- v1.4 追加分（2026-12-27）
+-- 自動バックアップ用スナップショット（毎日1回・直近30日分）
+-- 既存テーブル・既存データには触れません。
+-- ============================================================
+create table if not exists public.handover_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  taken_on date not null unique,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.handover_snapshots enable row level security;
+
+drop policy if exists "authenticated all" on public.handover_snapshots;
+create policy "authenticated all" on public.handover_snapshots
+  for all to authenticated using (true) with check (true);
+
+grant select, insert, update, delete on public.handover_snapshots to authenticated;
