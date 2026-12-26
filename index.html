@@ -208,7 +208,8 @@ body.listDragging{-webkit-user-select:none;user-select:none}
 .cancelBtn{padding:13px 18px;border-radius:980px;background:rgba(120,120,128,.12);font-weight:600;color:var(--ink)}
 .deleteBtn{padding:13px 18px;min-height:48px;border-radius:980px;background:rgba(215,0,21,.10);font-weight:700;color:var(--red);touch-action:manipulation}
 .deleteBtn:active{transform:scale(.94);background:rgba(215,0,21,.24)}
-.deleteBtn.armed,.cardDeleteBtn.armed{background:var(--red);color:#fff}
+.deleteBtn.armed,.cardDeleteBtn.armed,button.armed{background:var(--red)!important;color:#fff!important}
+.templateRow .delTplBtn.armed{width:auto;padding:0 12px;font-size:13px}
 .moveRow button.cardDeleteBtn{flex:0 0 auto;min-width:64px;min-height:38px;background:rgba(215,0,21,.09);color:var(--red);font-weight:700;touch-action:manipulation}
 .moveRow button.cardDeleteBtn:active{transform:scale(.94);background:rgba(215,0,21,.24)}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px) scale(.97);
@@ -451,7 +452,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.3（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.4（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -781,6 +782,33 @@ let toastTimer = null;
 function toast(msg){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+/* 削除確認はブラウザ標準の confirm() を使わない（v2.3〜カード、v2.4〜全削除）。
+   端末・ブラウザによっては confirm が表示されず false が返り、
+   「押しても何も起きない」になるため。1回目で赤い「本当に削除する」に
+   変わり、5秒以内にもう1回押すと実行する2段階方式にする */
+function armDeleteButton(btn, action, message){
+  if(!btn){ action(); return; }
+  if(btn.dataset.armed === "1"){
+    btn.dataset.armed = ""; btn.classList.remove("armed");
+    action(); return;
+  }
+  if(!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
+  btn.dataset.armed = "1";
+  btn.classList.add("armed");
+  btn.textContent = "本当に削除する";
+  toast(message || "もう一度押すと削除します（戻せません）");
+  setTimeout(()=>{
+    if(btn.isConnected && btn.dataset.armed === "1"){
+      btn.dataset.armed = ""; btn.classList.remove("armed");
+      btn.textContent = btn.dataset.originalText || "削除";
+    }
+  }, 5000);
+}
+function disarmDeleteButton(btn){
+  if(!btn) return;
+  btn.dataset.armed = ""; btn.classList.remove("armed");
+  if(btn.dataset.originalText) btn.textContent = btn.dataset.originalText;
 }
 
 /* ============================================================
@@ -1654,7 +1682,7 @@ function renderTemplateManager(){
     b.onclick = ()=>saveTemplateText(b.dataset.templateSave);
   });
   $("templateList").querySelectorAll("[data-template-delete]").forEach(b=>{
-    b.onclick = ()=>deleteTemplate(b.dataset.templateDelete);
+    b.onclick = ()=>armDeleteButton(b, ()=>deleteTemplate(b.dataset.templateDelete), "もう一度押すと定型文を削除します（戻せません）");
   });
   $("templateList").querySelectorAll("[data-template-up]").forEach(b=>{
     b.onclick = ()=>moveTemplate(b.dataset.templateUp, -1);
@@ -1732,7 +1760,6 @@ async function saveTemplateText(id){
 async function deleteTemplate(id){
   const t = state.templates.find(x=>x.id===id);
   if(!t) return;
-  if(!confirm(`定型文「${t.text}」を削除しますか？`)) return;
   try{
     if(state.templatesUnavailable){
       state.templates = state.templates.filter(x=>x.id!==id);
@@ -1898,7 +1925,6 @@ function addStaff(){
 function deleteStaff(id){
   const person = state.staff.find(x=>x.id===id);
   if(!person) return;
-  if(!confirm(`スタッフ「${person.name}」を削除しますか？\nこの端末に保存したその人のTODOも一緒に消えます。既にあるカードの担当者表示は残ります。`)) return;
   const idx = state.staff.indexOf(person);
   const removedTodos = state.todos.filter(t=>t.staff_name===person.name);
   state.staff = state.staff.filter(x=>x.id!==id);
@@ -1985,7 +2011,6 @@ function deleteTodo(id){
 function clearDoneTodos(){
   const done = doneTodosOf(state.selectedStaff);
   if(!done.length) return;
-  if(!confirm(`完了したTODO ${done.length}件をまとめて削除しますか？`)) return;
   const ids = new Set(done.map(t=>t.id));
   state.todos = state.todos.filter(t=>!ids.has(t.id));
   saveLocalTodos();
@@ -2219,9 +2244,9 @@ function bindMainEvents(){
     };
   });
   area.querySelectorAll("[data-delete-cat]").forEach(btn=>{
-    btn.onclick = async ()=>{
+    btn.onclick = ()=>armDeleteButton(btn, async ()=>{
       const cat = state.ruleCategories.find(c=>c.id===btn.dataset.deleteCat);
-      if(!confirm(`項目「${cat.name}」を削除しますか？\n中のルールは未分類に戻ります。`)) return;
+      if(!cat) return;
       try{
         await dbDelete("ruleCategories", cat.id);
         state.ruleCategories = state.ruleCategories.filter(c=>c.id!==cat.id);
@@ -2229,7 +2254,7 @@ function bindMainEvents(){
         await addHistory("ルール項目", `ルールの項目「${cat.name}」を削除しました`);
         render(); toast("項目を削除しました");
       }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
-    };
+    }, "もう一度押すと項目を削除します。中のルールは未分類に戻ります");
   });
   // 定例
   const addRec = $("addRecBtn");
@@ -2306,7 +2331,7 @@ function bindMainEvents(){
       const dest = state.destinations.find(d=>d.id===btn.dataset.deleteDest);
       if(!dest) return; // 連打・削除済み
       if(dest.is_fixed){ toast("「ルール」は削除できません"); return; }
-      if(!confirm(`宛先「${dest.name}」を削除しますか？\n既にあるカードの表示は残ります。`)) return;
+      armDeleteButton(btn, ()=>{
       // 楽観更新：確認後は通信完了を待たず即座に画面から消す。失敗時のみ戻す
       const idx = state.destinations.indexOf(dest);
       const prevFilter = state.destFilter;
@@ -2324,6 +2349,7 @@ function bindMainEvents(){
           render(); toast("削除に失敗しました：" + (e.message||e));
         })
         .finally(endMutation);
+      }, "もう一度押すと宛先を削除します。既にあるカードの表示は残ります");
     };
   });
   // スタッフ
@@ -2331,7 +2357,7 @@ function bindMainEvents(){
     btn.onclick = ()=>openStaffPage(btn.dataset.openStaff);
   });
   area.querySelectorAll("[data-delete-staff]").forEach(btn=>{
-    btn.onclick = ()=>deleteStaff(btn.dataset.deleteStaff);
+    btn.onclick = ()=>armDeleteButton(btn, ()=>deleteStaff(btn.dataset.deleteStaff), "もう一度押すとスタッフを削除します。この端末のその人のTODOも消えます");
   });
   const addStaffBtn = $("addStaffBtn");
   if(addStaffBtn) addStaffBtn.onclick = addStaff;
@@ -2359,7 +2385,7 @@ function bindMainEvents(){
     btn.onclick = ()=>deleteTodo(btn.dataset.todoDelete);
   });
   const clearDone = $("clearDoneTodosBtn");
-  if(clearDone) clearDone.onclick = clearDoneTodos;
+  if(clearDone) clearDone.onclick = ()=>armDeleteButton(clearDone, clearDoneTodos, "もう一度押すと完了したTODOをまとめて削除します");
   area.querySelectorAll("[data-add-card-for]").forEach(btn=>{
     btn.onclick = ()=>openCardModal(null, null, null, btn.dataset.addCardFor);
   });
@@ -2717,21 +2743,8 @@ async function saveCard(){
   }catch(e){ console.error(e); toast("保存に失敗しました：" + (e.message||e)); }
   finally{ btn.disabled = false; }
 }
-/* 削除確認はブラウザ標準の confirm() を使わない。
-   端末・ブラウザによっては confirm が表示されず false が返り、
-   「押しても何も起きない」になるため。1回目で赤く「本当に削除する」に
-   変わり、5秒以内にもう1回押すと削除する2段階方式にする */
 function armOrDeleteCard(btn, id){
-  if(btn.dataset.armed === "1"){ deleteCardById(id); return; }
-  btn.dataset.armed = "1";
-  btn.classList.add("armed");
-  btn.textContent = "本当に削除する";
-  toast("もう一度押すと削除します（戻せません）");
-  setTimeout(()=>{
-    if(btn.isConnected && btn.dataset.armed === "1"){
-      btn.dataset.armed = ""; btn.classList.remove("armed"); btn.textContent = "削除";
-    }
-  }, 5000);
+  armDeleteButton(btn, ()=>deleteCardById(id));
 }
 function deleteCard(){
   if(!editingCard){ toast("削除するカードが開かれていません"); return; }
@@ -2811,6 +2824,7 @@ function openRecModal(rec, presetDate){
     : (presetDate ? Number(presetDate.slice(8,10)) : 1);
   setSeg("rPrioritySeg","p", rec ? rec.priority : "normal");
   $("recDeleteBtn").style.display = rec ? "block" : "none";
+  disarmDeleteButton($("recDeleteBtn"));
   toggleRecFields();
   $("recModalBack").classList.add("show");
   snapshotForm("recModalBack");
@@ -2854,7 +2868,6 @@ async function saveRec(){
 }
 async function deleteRec(){
   if(!editingRec) return;
-  if(!confirm(`定例「${editingRec.content}」を削除しますか？`)) return;
   try{
     await dbDelete("recurring", editingRec.id);
     state.recurring = state.recurring.filter(r=>r.id!==editingRec.id);
@@ -3167,10 +3180,10 @@ function bindStaticEvents(){
   });
   document.querySelectorAll("#tabs .tab").forEach(t=>{
     t.onclick = ()=>{
+      // スタッフタブは開くたび一覧（選ぶ画面）から始める。
+      // 個人ページ表示中に別タブへ移動した場合も個人ページ状態をリセットする
+      state.selectedStaff = null;
       state.tab = t.dataset.tab;
-      // スタッフタブを開いたら、まず自分のページ（戻れば一覧）
-      if(state.tab==="staff" && state.myName && state.staff.some(x=>x.name===state.myName))
-        state.selectedStaff = state.myName;
       render();
     };
   });
@@ -3244,7 +3257,7 @@ function bindStaticEvents(){
   $("cardDeleteBtn").onclick = deleteCard;
   $("recSaveBtn").onclick = saveRec;
   $("recCancelBtn").onclick = ()=>requestCloseModal("recModalBack");
-  $("recDeleteBtn").onclick = deleteRec;
+  $("recDeleteBtn").onclick = e=>armDeleteButton(e.currentTarget, deleteRec, "もう一度押すと定例を削除します（戻せません）");
   $("addTemplateBtn").onclick = addTemplate;
   $("newTemplateText").addEventListener("keydown", e=>{ if(e.key==="Enter") addTemplate(); });
   $("templateCloseBtn").onclick = ()=>requestCloseModal("templateModalBack");
