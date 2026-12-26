@@ -190,6 +190,22 @@ nav.tabs::-webkit-scrollbar{display:none}
 .templates{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .templateChip{padding:6px 11px;border-radius:980px;background:rgba(0,113,227,.08);color:var(--accent);
   font-size:12.5px;font-weight:600;border:1px solid rgba(0,113,227,.18)}
+.templateChip.editChip{background:rgba(120,120,128,.10);color:var(--muted);border-color:var(--line)}
+.templateRow{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.templateRow input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);
+  border-radius:12px;background:#fbfbfd;font-size:16px}
+.templateRow .miniBtn{flex:0 0 auto;width:36px;height:38px;border-radius:10px;
+  background:rgba(120,120,128,.12);font-weight:700;color:var(--ink)}
+.templateRow .miniBtn:disabled{opacity:.3}
+.templateRow .saveTplBtn{flex:0 0 auto;padding:9px 12px;border-radius:10px;
+  background:var(--accent);color:#fff;font-weight:700;font-size:13px}
+.templateRow .delTplBtn{flex:0 0 auto;width:36px;height:38px;border-radius:10px;
+  background:rgba(215,0,21,.08);font-weight:700;color:var(--red)}
+.templateAddRow{display:flex;gap:6px;margin-top:12px}
+.templateAddRow input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);
+  border-radius:12px;background:#fbfbfd;font-size:16px}
+.templateAddRow button{flex:0 0 auto;padding:9px 16px;border-radius:980px;
+  background:var(--accent);color:#fff;font-weight:700}
 .archiveToggle{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);
   font-weight:600;margin:0 0 12px;cursor:pointer}
 .archiveToggle input{width:17px;height:17px;accent-color:var(--accent)}
@@ -332,7 +348,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.5（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.6（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -357,7 +373,7 @@ nav.tabs::-webkit-scrollbar{display:none}
       <div class="field"><label>優先度</label>
         <div class="seg" id="fPrioritySeg">
           <button type="button" data-p="normal" class="active">通常</button>
-          <button type="button" data-p="urgent" class="urgentSeg">緊急</button>
+          <button type="button" data-p="urgent" class="urgentSeg">重要</button>
         </div>
       </div>
     </div>
@@ -401,13 +417,28 @@ nav.tabs::-webkit-scrollbar{display:none}
     <div class="field"><label>優先度</label>
       <div class="seg" id="rPrioritySeg">
         <button type="button" data-p="normal" class="active">通常</button>
-        <button type="button" data-p="urgent" class="urgentSeg">緊急</button>
+        <button type="button" data-p="urgent" class="urgentSeg">重要</button>
       </div>
     </div>
     <div class="modalBtns">
       <button class="deleteBtn" id="recDeleteBtn" style="display:none">削除</button>
       <button class="cancelBtn" id="recCancelBtn">キャンセル</button>
       <button class="primaryBtn" id="recSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalBack" id="templateModalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2>定型文の編集</h2>
+    <div class="fixedNote" style="margin-bottom:12px">全スタッフで共有されます。文面を変えたら「保存」を押してください。↑↓で並び替えできます。</div>
+    <div id="templateList"></div>
+    <div class="templateAddRow">
+      <input id="newTemplateText" placeholder="新しい定型文">
+      <button type="button" id="addTemplateBtn">追加</button>
+    </div>
+    <div class="modalBtns">
+      <button class="cancelBtn" id="templateCloseBtn" style="flex:1">閉じる</button>
     </div>
   </div>
 </div>
@@ -441,8 +472,9 @@ let sb = null;
 const STATUS = { new:"追加分", todo:"未対応", doing:"対応中", done:"完了", rule:"ルール" };
 const WEEKDAYS = ["日","月","火","水","木","金","土"];
 const DEFAULT_DESTINATIONS = ["早番","中番","遅番","日勤","夜勤","レストラン","ルール","全員"];
-/* 定型文（追加・変更はここを編集） */
-const TEMPLATES = [
+/* 定型文の初期値（本番は handover_templates テーブルで全スタッフ共有。
+   テーブル未作成時はこの端末の localStorage に保存して使う） */
+const DEFAULT_TEMPLATES = [
   "○○号室 ○時チェックアウト",
   "○○様 ○時に来館予定",
   "要確認：",
@@ -450,6 +482,12 @@ const TEMPLATES = [
   "業者連絡済み、返答待ち",
   "忘れ物：○○（フロントで保管）"
 ];
+const TEMPLATES_FALLBACK_KEY = "handover-templates-fallback-v1";
+function defaultTemplateRows(){
+  // uid() 定義前にも呼ばれるため、初期行のidは固定文字列にする
+  const now = new Date().toISOString();
+  return DEFAULT_TEMPLATES.map((text,i)=>({id:"default-template-"+(i+1), text, sort_order:i+1, created_at:now, updated_at:now}));
+}
 
 let state = {
   tab: "board",
@@ -457,6 +495,7 @@ let state = {
   phoneCol: "new",
   search: "",
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
+  templates: defaultTemplateRows(), templatesUnavailable: false,
   snapshots: [], snapshotsLoaded: false, snapshotsUnavailable: false,
   showArchivedDone: false
 };
@@ -510,13 +549,15 @@ function demoSeed(){
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:1,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now},
       {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:15,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now}
     ],
-    cards: [], history: [], snapshots: []
+    cards: [], history: [], snapshots: [], templates: defaultTemplateRows()
   };
 }
 function demoLoad(){
   try{
     const raw = store.get(DEMO_KEY);
-    if(raw){ const db = JSON.parse(raw); if(!db.snapshots) db.snapshots = []; return db; }
+    if(raw){ const db = JSON.parse(raw); if(!db.snapshots) db.snapshots = [];
+      if(!Array.isArray(db.templates)) db.templates = defaultTemplateRows();
+      return db; }
   }catch(e){}
   const seed = demoSeed();
   store.set(DEMO_KEY, JSON.stringify(seed));
@@ -528,15 +569,59 @@ let demoDB = null;
 const TABLES = {
   cards:"handover_cards", destinations:"handover_destinations",
   ruleCategories:"handover_rule_categories", recurring:"handover_recurring",
-  history:"handover_history", snapshots:"handover_snapshots"
+  history:"handover_history", snapshots:"handover_snapshots",
+  templates:"handover_templates"
 };
 
+function sortTemplates(list){
+  return [...list].sort((a,b)=>((a.sort_order||0)-(b.sort_order||0)) ||
+    String(a.created_at||"").localeCompare(String(b.created_at||"")));
+}
+function loadFallbackTemplates(){
+  try{
+    const raw = store.get(TEMPLATES_FALLBACK_KEY);
+    if(raw != null){
+      const list = JSON.parse(raw);
+      if(Array.isArray(list)) return sortTemplates(list.filter(t=>t && typeof t.text==="string"));
+    }
+  }catch(e){}
+  return defaultTemplateRows();
+}
+function saveFallbackTemplates(){
+  store.set(TEMPLATES_FALLBACK_KEY, JSON.stringify(state.templates));
+}
+/* 定型文の読み込み。テーブル未作成時は localStorage＋初期6個で動き続ける */
+async function loadTemplates(){
+  if(demoMode){
+    demoDB = demoDB || demoLoad();
+    state.templates = sortTemplates(demoDB.templates || []);
+    state.templatesUnavailable = false;
+    return;
+  }
+  try{
+    const {data,error} = await sb.from(TABLES.templates)
+      .select("id,text,sort_order,created_at,updated_at")
+      .order("sort_order",{ascending:true}).order("created_at",{ascending:true});
+    if(error) throw error;
+    state.templates = sortTemplates(data || []);
+    state.templatesUnavailable = false;
+  }catch(e){
+    if(isMissingTableError(e)){
+      state.templatesUnavailable = true;
+      state.templates = loadFallbackTemplates();
+    }else{
+      console.error("定型文の読み込み失敗", e);
+      if(!state.templates.length) state.templates = loadFallbackTemplates();
+    }
+  }
+}
 async function dbLoadAll(){
   if(demoMode){
     demoDB = demoLoad();
     // 配列をコピーする（同じ参照だと追加時に二重に入る）
     state.cards = [...demoDB.cards]; state.destinations = [...demoDB.destinations];
     state.ruleCategories = [...demoDB.ruleCategories]; state.recurring = [...demoDB.recurring];
+    await loadTemplates();
     state.history = [...demoDB.history];
     state.snapshots = demoDB.snapshots.map(x=>({id:x.id,taken_on:x.taken_on,created_at:x.created_at}));
     state.snapshotsLoaded = true; state.snapshotsUnavailable = false;
@@ -552,6 +637,7 @@ async function dbLoadAll(){
   for(const r of [cards,dests,cats,recs,hist]) if(r.error) throw r.error;
   state.cards = cards.data; state.destinations = dests.data;
   state.ruleCategories = cats.data; state.recurring = recs.data; state.history = hist.data;
+  await loadTemplates();
 }
 
 async function dbInsert(kind, row){
@@ -741,7 +827,7 @@ function cardHTML(c, opts={}){
     <div class="meta">
       <span class="tag dest">${esc(c.destination)}</span>
       ${c.category?`<span class="tag">${esc(c.category)}</span>`:""}
-      ${c.priority==="urgent"?`<span class="tag urgentTag">緊急</span>`:""}
+      ${c.priority==="urgent"?`<span class="tag urgentTag">重要</span>`:""}
       ${c.recurring_id?`<span class="tag recurring">定例</span>`:""}
       ${deadlineTag(c)}
     </div>
@@ -989,7 +1075,7 @@ function renderRecurring(){
       <div class="grow">
         <span class="when">${esc(recurringWhen(r))}</span>
         ${r.category?`<span class="tag">${esc(r.category)}</span>`:""}
-        ${r.priority==="urgent"?`<span class="tag urgentTag">緊急</span>`:""}
+        ${r.priority==="urgent"?`<span class="tag urgentTag">重要</span>`:""}
         <div>${esc(r.content)}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
       </div>
       <button class="miniBtn" data-toggle-rec="${r.id}">${r.active?"有効":"停止中"}</button>
@@ -1056,9 +1142,153 @@ function updateHistoryBadge(){
   b.textContent = unread > 99 ? "99+" : String(unread);
   b.classList.toggle("show", unread>0 && state.tab!=="history");
 }
+/* ---------- 定型文チップ・管理 ---------- */
+function renderTemplateChips(){
+  const box = $("templateChips");
+  if(!box) return;
+  box.innerHTML = sortTemplates(state.templates).map(t=>
+    `<button type="button" class="templateChip" data-template="${esc(t.text)}">${esc(t.text)}</button>`).join("")
+    + `<button type="button" class="templateChip editChip" id="templateEditBtn">定型文を編集</button>`;
+  const edit = $("templateEditBtn");
+  if(edit) edit.onclick = openTemplateModal;
+}
+function renderTemplateManager(){
+  const list = sortTemplates(state.templates);
+  $("templateList").innerHTML = list.length ? list.map((t,i)=>`
+    <div class="templateRow" data-template-row="${t.id}">
+      <input value="${esc(t.text)}" data-template-input="${t.id}" aria-label="定型文">
+      <button type="button" class="miniBtn" data-template-up="${t.id}" ${i===0?"disabled":""} aria-label="上へ">↑</button>
+      <button type="button" class="miniBtn" data-template-down="${t.id}" ${i===list.length-1?"disabled":""} aria-label="下へ">↓</button>
+      <button type="button" class="saveTplBtn" data-template-save="${t.id}">保存</button>
+      <button type="button" class="delTplBtn" data-template-delete="${t.id}" aria-label="削除">×</button>
+    </div>`).join("")
+    : `<div class="empty">定型文はまだありません。下から追加してください。</div>`;
+  $("templateList").querySelectorAll("[data-template-save]").forEach(b=>{
+    b.onclick = ()=>saveTemplateText(b.dataset.templateSave);
+  });
+  $("templateList").querySelectorAll("[data-template-delete]").forEach(b=>{
+    b.onclick = ()=>deleteTemplate(b.dataset.templateDelete);
+  });
+  $("templateList").querySelectorAll("[data-template-up]").forEach(b=>{
+    b.onclick = ()=>moveTemplate(b.dataset.templateUp, -1);
+  });
+  $("templateList").querySelectorAll("[data-template-down]").forEach(b=>{
+    b.onclick = ()=>moveTemplate(b.dataset.templateDown, 1);
+  });
+}
+function refreshTemplatesUI(){ renderTemplateChips(); renderTemplateManager(); }
+function openTemplateModal(){
+  renderTemplateManager();
+  $("newTemplateText").value = "";
+  $("templateModalBack").classList.add("show");
+}
+function templateManagerDirty(){
+  if($("newTemplateText").value.trim()) return true;
+  return [...$("templateList").querySelectorAll("[data-template-input]")].some(input=>{
+    const t = state.templates.find(x=>x.id===input.dataset.templateInput);
+    return t && input.value.trim() !== t.text;
+  });
+}
+function requestCloseTemplateModal(){
+  if(templateManagerDirty() && !confirm("保存していない定型文の変更があります。閉じると消えます。閉じますか？")) return false;
+  $("templateModalBack").classList.remove("show");
+  return true;
+}
+function persistFallbackIfNeeded(){
+  if(state.templatesUnavailable) saveFallbackTemplates();
+}
+async function addTemplate(){
+  const text = $("newTemplateText").value.trim();
+  if(!text){ toast("定型文を入れてください"); return; }
+  if(state.templates.some(t=>t.text===text)){ toast("同じ定型文が既にあります"); return; }
+  const now = new Date().toISOString();
+  const row = {id:uid(), text,
+    sort_order: Math.max(0, ...state.templates.map(t=>t.sort_order||0)) + 1,
+    created_at:now, updated_at:now};
+  try{
+    if(state.templatesUnavailable){
+      state.templates.push(row); persistFallbackIfNeeded();
+    }else{
+      const saved = await dbInsert("templates", row);
+      state.templates.push(saved);
+      if(demoMode) demoDB.templates = [...state.templates];
+    }
+    state.templates = sortTemplates(state.templates);
+    $("newTemplateText").value = "";
+    refreshTemplatesUI();
+    await addHistory("定型文", `定型文「${text}」を追加しました`);
+    toast("定型文を追加しました");
+  }catch(e){ console.error(e); toast("追加に失敗しました：" + (e.message||e)); }
+}
+async function saveTemplateText(id){
+  const input = $("templateList").querySelector(`[data-template-input="${id}"]`);
+  const text = input ? input.value.trim() : "";
+  if(!text){ toast("定型文を入れてください"); return; }
+  if(state.templates.some(t=>t.id!==id && t.text===text)){ toast("同じ定型文が既にあります"); return; }
+  const before = state.templates.find(t=>t.id===id);
+  if(!before || before.text===text){ toast("変更はありません"); return; }
+  try{
+    if(state.templatesUnavailable){
+      before.text = text; before.updated_at = new Date().toISOString();
+      persistFallbackIfNeeded();
+    }else{
+      const r = await dbUpdate("templates", id, {text});
+      if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); await loadTemplates(); refreshTemplatesUI(); return; }
+      replaceInState("templates", r.row);
+      if(demoMode) demoDB.templates = [...state.templates];
+    }
+    refreshTemplatesUI();
+    await addHistory("定型文", `定型文を「${text}」に変更しました`);
+    toast("定型文を変更しました");
+  }catch(e){ console.error(e); toast("変更に失敗しました：" + (e.message||e)); }
+}
+async function deleteTemplate(id){
+  const t = state.templates.find(x=>x.id===id);
+  if(!t) return;
+  if(!confirm(`定型文「${t.text}」を削除しますか？`)) return;
+  try{
+    if(state.templatesUnavailable){
+      state.templates = state.templates.filter(x=>x.id!==id);
+      persistFallbackIfNeeded();
+    }else{
+      await dbDelete("templates", id);
+      state.templates = state.templates.filter(x=>x.id!==id);
+      if(demoMode) demoDB.templates = [...state.templates];
+    }
+    refreshTemplatesUI();
+    await addHistory("定型文", `定型文「${t.text}」を削除しました`);
+    toast("定型文を削除しました");
+  }catch(e){ console.error(e); toast("削除に失敗しました：" + (e.message||e)); }
+}
+async function moveTemplate(id, dir){
+  const list = sortTemplates(state.templates);
+  const i = list.findIndex(t=>t.id===id);
+  const j = i + dir;
+  if(i<0 || j<0 || j>=list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  try{
+    if(state.templatesUnavailable){
+      list.forEach((t,idx)=>{ t.sort_order = idx+1; });
+      state.templates = list;
+      persistFallbackIfNeeded();
+    }else{
+      // 順序番号の重なり・欠けがあっても確実に入れ替わるよう全件振り直す
+      for(let idx=0; idx<list.length; idx++){
+        if(list[idx].sort_order !== idx+1){
+          const r = await dbUpdate("templates", list[idx].id, {sort_order:idx+1});
+          if(r.row) list[idx] = r.row;
+        }
+      }
+      state.templates = sortTemplates(list);
+      if(demoMode){ demoDB.templates = [...state.templates]; demoSave(demoDB); }
+    }
+    refreshTemplatesUI();
+  }catch(e){ console.error(e); toast("並び替えに失敗しました：" + (e.message||e)); }
+}
 function render(){
   document.querySelectorAll("#tabs .tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===state.tab));
   renderDestChips();
+  renderTemplateChips();
   const area = $("mainArea");
   if(state.search) area.innerHTML = renderSearch();
   else if(state.tab==="board") area.innerHTML = renderBoard();
@@ -1376,6 +1606,7 @@ function backdropClose(backId){
 }
 /* キャンセル/Escape/シート下引き: 変更があれば確認 */
 function requestCloseModal(backId){
+  if(backId==="templateModalBack") return requestCloseTemplateModal();
   if(formDirty(backId) && !confirm("入力中の内容があります。閉じると消えます。閉じますか？")) return false;
   closeModalById(backId);
   return true;
@@ -1654,12 +1885,14 @@ function snapshotData(){
   return {
     version: 1, taken_at: new Date().toISOString(),
     cards: copy(state.cards), destinations: copy(state.destinations),
-    ruleCategories: copy(state.ruleCategories), recurring: copy(state.recurring)
+    ruleCategories: copy(state.ruleCategories), recurring: copy(state.recurring),
+    templates: copy(state.templates)
   };
 }
 function isMissingTableError(e){
   const m = String((e && (e.code || e.message)) || "");
-  return m.includes("42P01") || m.includes("PGRST205") || m.includes("handover_snapshots");
+  return m.includes("42P01") || m.includes("PGRST205") ||
+    m.includes("handover_snapshots") || m.includes("handover_templates");
 }
 async function loadSnapshotList(){
   if(snapshotsLoading) return;
@@ -1750,7 +1983,7 @@ async function downloadSnapshot(id){
     const cell = v => '"' + String(v ?? "").replaceAll('"','""') + '"';
     const rows = [["状態","宛先","区分","内容","記入者","担当者","期限","優先度","作成日時","更新日時"]];
     for(const c of cards) rows.push([STATUS[c.status]||c.status, c.destination, c.category, c.content,
-      c.author, c.assignee, c.deadline||"", c.priority==="urgent"?"緊急":"通常", c.created_at, c.updated_at]);
+      c.author, c.assignee, c.deadline||"", c.priority==="urgent"?"重要":"通常", c.created_at, c.updated_at]);
     const csv = "﻿" + rows.map(r=>r.map(cell).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
@@ -1778,17 +2011,21 @@ async function restoreSnapshot(id){
   try{ sn = await fetchSnapshot(id); }
   catch(e){ toast("バックアップを取得できませんでした：" + (e.message||e)); return; }
   const d = sn.data || {};
-  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
+  if(!confirm(`${sn.taken_on.replaceAll("-","/")} のバックアップに戻しますか？\n現在のカード・宛先・ルール項目・定例${Array.isArray(d.templates)?"・定型文":""}は、その時点の内容に置き換わります。\n（戻す直前の現状も今日分として保存します）`)) return;
   try{
     await savePreRestoreSnapshot();
     if(demoMode){
       const copy = a => JSON.parse(JSON.stringify(a||[]));
       demoDB.cards = copy(d.cards); demoDB.destinations = copy(d.destinations);
       demoDB.ruleCategories = copy(d.ruleCategories); demoDB.recurring = copy(d.recurring);
+      if(Array.isArray(d.templates)) demoDB.templates = copy(d.templates);
       demoSave(demoDB);
     }else{
       // FKの都合でカード→定例→ルール項目→宛先の順に消し、逆順に入れる
-      for(const t of [TABLES.cards, TABLES.recurring, TABLES.ruleCategories, TABLES.destinations]){
+      const restoreTemplates = Array.isArray(d.templates) && !state.templatesUnavailable;
+      const deleteTables = [TABLES.cards, TABLES.recurring, TABLES.ruleCategories, TABLES.destinations];
+      if(restoreTemplates) deleteTables.push(TABLES.templates);
+      for(const t of deleteTables){
         const {error} = await sb.from(t).delete().neq("id","00000000-0000-0000-0000-000000000000");
         if(error) throw error;
       }
@@ -1796,6 +2033,7 @@ async function restoreSnapshot(id){
         [TABLES.destinations, d.destinations], [TABLES.ruleCategories, d.ruleCategories],
         [TABLES.recurring, d.recurring], [TABLES.cards, d.cards]
       ];
+      if(restoreTemplates) inserts.push([TABLES.templates, d.templates]);
       for(const [t,rows] of inserts){
         if(rows && rows.length){
           const {error} = await sb.from(t).insert(rows);
@@ -2133,9 +2371,9 @@ function bindStaticEvents(){
       render(); }, 180);
   });
   $("addBtn").onclick = ()=>openCardModal(null, state.tab==="rules" ? "ルール" : null);
-  $("templateChips").innerHTML = TEMPLATES.map(t=>
-    `<button type="button" class="templateChip" data-template="${esc(t)}">${esc(t)}</button>`).join("");
+  renderTemplateChips();
   $("templateChips").addEventListener("click", e=>{
+    if(e.target.closest("#templateEditBtn")) return; // 編集ボタンはonclick側
     const chip = e.target.closest("[data-template]");
     if(!chip) return;
     const ta = $("fContent");
@@ -2176,13 +2414,17 @@ function bindStaticEvents(){
   $("recSaveBtn").onclick = saveRec;
   $("recCancelBtn").onclick = ()=>requestCloseModal("recModalBack");
   $("recDeleteBtn").onclick = deleteRec;
-  for(const id of ["cardModalBack","recModalBack"]){
+  $("addTemplateBtn").onclick = addTemplate;
+  $("newTemplateText").addEventListener("keydown", e=>{ if(e.key==="Enter") addTemplate(); });
+  $("templateCloseBtn").onclick = ()=>requestCloseModal("templateModalBack");
+  for(const id of ["cardModalBack","recModalBack","templateModalBack"]){
     $(id).addEventListener("click", e=>{ if(e.target===$(id)) backdropClose(id); });
   }
   $("photoViewer").onclick = e=>{ if(e.target===$("photoViewer")) closePhotoViewer(); };
   document.addEventListener("keydown", e=>{
     if(e.key==="Escape"){
-      if($("cardModalBack").classList.contains("show")) requestCloseModal("cardModalBack");
+      if($("templateModalBack").classList.contains("show")) requestCloseModal("templateModalBack");
+      else if($("cardModalBack").classList.contains("show")) requestCloseModal("cardModalBack");
       else if($("recModalBack").classList.contains("show")) requestCloseModal("recModalBack");
       closePhotoViewer();
     }

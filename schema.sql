@@ -276,3 +276,52 @@ create policy "authenticated all" on public.handover_snapshots
   for all to authenticated using (true) with check (true);
 
 grant select, insert, update, delete on public.handover_snapshots to authenticated;
+
+-- ============================================================
+-- v1.6 追加分（2026-12-27）
+-- 定型文を全スタッフ共有で保存（追加・変更・削除・並び替え）
+-- 既存テーブル・既存データには触れません。
+-- ============================================================
+create table if not exists public.handover_templates (
+  id uuid primary key default gen_random_uuid(),
+  text text not null unique,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 初期6個（テーブルが空のときだけ投入。全部削除した後は再投入されません）
+insert into public.handover_templates (text, sort_order)
+select v.text, v.sort_order
+from (values
+  ('○○号室 ○時チェックアウト', 1),
+  ('○○様 ○時に来館予定', 2),
+  ('要確認：', 3),
+  ('対応済み、様子見', 4),
+  ('業者連絡済み、返答待ち', 5),
+  ('忘れ物：○○（フロントで保管）', 6)
+) as v(text, sort_order)
+where not exists (select 1 from public.handover_templates)
+on conflict (text) do nothing;
+
+alter table public.handover_templates enable row level security;
+
+drop policy if exists "authenticated all" on public.handover_templates;
+create policy "authenticated all" on public.handover_templates
+  for all to authenticated using (true) with check (true);
+
+grant select, insert, update, delete on public.handover_templates to authenticated;
+
+-- リアルタイム反映：定型文も publication に追加（既に追加済みなら飛ばす）
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public' and tablename = 'handover_templates'
+  ) then
+    execute 'alter publication supabase_realtime add table public.handover_templates';
+  end if;
+exception when others then
+  raise notice 'realtime publication への定型文追加をスキップしました: %', sqlerrm;
+end $$;
