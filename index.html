@@ -122,6 +122,14 @@ nav.tabs::-webkit-scrollbar{display:none}
 .tag.recurring{background:#e6f6ea;color:#1d7a3a}
 .card .content{font-size:15px;white-space:pre-wrap;word-break:break-word}
 .card .who{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+.card .content a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.card .urlList{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.card .urlList a,.recUrls a{display:block;padding:7px 10px;border-radius:10px;background:rgba(0,113,227,.07);
+  color:var(--accent);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .urlList a:active,.recUrls a:active{background:rgba(0,113,227,.16)}
+.recUrls{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.field .urlHelp{font-size:12px;color:var(--muted);margin-top:4px}
+.field textarea.urlInput{min-height:64px}
 .card .photos{display:flex;gap:6px;margin-top:8px}
 .card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
 .moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
@@ -313,6 +321,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 .printSheet td.psWho{width:64px}
 .printSheet .psImportant{font-weight:800;border:1.5px solid #000;padding:0 4px;margin-right:5px;white-space:nowrap}
 .printSheet .psNote{font-size:11.5px;color:#222;white-space:nowrap}
+.printSheet .psUrls{font-size:11.5px;color:#000;word-break:break-all;margin-top:3px}
 .printSheet.roomy td{padding:13px 8px}
 .printSheet.roomy{font-size:14px}
 .printSheet.compact td{padding:4px 7px}
@@ -438,7 +447,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.1（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.2（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -486,6 +495,10 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
         </div>
       </div>
     </div>
+    <div class="field"><label>URL（最大5件・1行に1つ）</label>
+      <textarea id="fUrls" class="urlInput" placeholder="https://example.com/...&#10;https://..." inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <div class="urlHelp">http／https のURLだけ保存できます。カードではタップで別タブで開きます。</div>
+    </div>
     <div class="field"><label>写真（最大3枚）</label>
       <div class="photoEdit" id="photoEdit"></div>
       <input type="file" id="photoInput" accept="image/*" multiple style="display:none">
@@ -522,6 +535,10 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     </div>
     <div class="field" id="rDayField" style="display:none"><label>日（1〜31）</label>
       <input id="rDayOfMonth" type="number" min="1" max="31" value="1">
+    </div>
+    <div class="field"><label>URL（最大5件・1行に1つ）</label>
+      <textarea id="rUrls" class="urlInput" placeholder="https://example.com/..." inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <div class="urlHelp">定例カードが出るときに、そのまま引き継がれます。</div>
     </div>
     <div class="field"><label>優先度</label>
       <div class="seg" id="rPrioritySeg">
@@ -619,7 +636,8 @@ let state = {
   todos: [],
   myName: "", selectedStaff: null,
   snapshots: [], snapshotsLoaded: false, snapshotsUnavailable: false,
-  showArchivedDone: false
+  showArchivedDone: false,
+  urlsUnavailable: false, recurringUrlsUnavailable: false
 };
 let editingCard = null;
 const selectedCards = new Set(); // 印刷用チェック選択（再描画・画面遷移でも保持）
@@ -637,6 +655,109 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
     const r = Math.random()*16|0; return (c==="x"?r:(r&0x3|0x8)).toString(16);
   }));
+/* ---------- URL（v2.2〜） ---------- */
+const MAX_URLS = 5;
+const URL_FALLBACK_MARKER = "【URL】";
+function validHttpUrl(v){
+  try{
+    const u = new URL(String(v||"").trim());
+    return (u.protocol==="http:" || u.protocol==="https:") ? u.href : "";
+  }catch(e){ return ""; }
+}
+function normalizeUrls(list){
+  const out = [];
+  for(const v of (Array.isArray(list)?list:[])){
+    const u = validHttpUrl(v);
+    if(u && !out.includes(u)) out.push(u);
+    if(out.length>=MAX_URLS) break;
+  }
+  return out;
+}
+/* 入力欄（1行1URL）の検証。不正・件数超過があれば error 文を返す */
+function parseUrlInput(text){
+  const lines = String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(lines.length>MAX_URLS) return {urls:[], error:`URLは最大${MAX_URLS}件までです（${lines.length}件入っています）`};
+  const urls = [], bad = [];
+  for(const line of lines){
+    const u = validHttpUrl(line);
+    if(!u) bad.push(line);
+    else if(!urls.includes(u)) urls.push(u);
+  }
+  if(bad.length) return {urls:[], error:`URLの形が正しくありません（http／https のみ）：${bad[0]}`};
+  return {urls, error:""};
+}
+/* urls列が無い環境向けフォールバック：内容末尾の「【URL】」以降をURLとして扱う */
+function splitFallbackUrls(content){
+  const text = String(content||"");
+  const idx = text.lastIndexOf("\n\n"+URL_FALLBACK_MARKER+"\n");
+  const idx2 = text.startsWith(URL_FALLBACK_MARKER+"\n") ? 0 : -1;
+  const at = idx>=0 ? idx : idx2;
+  if(at<0) return {content:text, urls:[]};
+  const head = idx>=0 ? text.slice(0,idx) : "";
+  const tail = text.slice(at + (idx>=0 ? 2 : 0) + URL_FALLBACK_MARKER.length + 1);
+  const urls = normalizeUrls(tail.split(/\r?\n/).map(x=>x.trim()).filter(Boolean));
+  return urls.length ? {content:head, urls} : {content:text, urls:[]};
+}
+function appendFallbackUrls(content, urls){
+  const base = splitFallbackUrls(content).content.replace(/\s+$/,"");
+  const list = normalizeUrls(urls);
+  if(!list.length) return base;
+  return (base ? base+"\n\n" : "") + URL_FALLBACK_MARKER + "\n" + list.join("\n");
+}
+/* カード／定例の表示用URL（urls列＋フォールバック記法の両対応） */
+function urlsOf(row){
+  const direct = normalizeUrls(row && row.urls);
+  if(direct.length) return direct;
+  return splitFallbackUrls(row && row.content).urls;
+}
+function displayContent(row){
+  return normalizeUrls(row && row.urls).length ? String(row.content||"") : splitFallbackUrls(row && row.content).content;
+}
+function urlLabel(u){
+  try{
+    const x = new URL(u);
+    const path = (x.pathname && x.pathname!=="/") ? x.pathname : "";
+    return x.hostname + path + (x.search||"");
+  }catch(e){ return u; }
+}
+function urlsHTML(row){
+  const urls = urlsOf(row);
+  if(!urls.length) return "";
+  return `<div class="urlList">${urls.map(u=>
+    `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}">🔗 ${esc(urlLabel(u))}</a>`).join("")}</div>`;
+}
+function recUrlsHTML(row){
+  const urls = urlsOf(row);
+  if(!urls.length) return "";
+  return `<div class="recUrls">${urls.map(u=>
+    `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}">🔗 ${esc(urlLabel(u))}</a>`).join("")}</div>`;
+}
+/* 内容文中のURLを自動リンク化（http/httpsのみ。末尾の句読点・閉じ括弧は含めない） */
+function linkifyContent(text){
+  const src = String(text||"");
+  const re = /https?:\/\/[^\s<>"'）】」』、。]+/g;
+  let out = "", last = 0, m;
+  while((m = re.exec(src)) !== null){
+    let raw = m[0];
+    let trail = "";
+    while(raw && /[.,;:!?]$/.test(raw)){ trail = raw.slice(-1)+trail; raw = raw.slice(0,-1); }
+    while(raw.endsWith(")") && (raw.split(")").length-1) > (raw.split("(").length-1)){
+      trail = ")"+trail; raw = raw.slice(0,-1);
+    }
+    const u = validHttpUrl(raw);
+    out += esc(src.slice(last, m.index));
+    out += u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(raw)}</a>${esc(trail)}`
+             : esc(m[0]);
+    last = m.index + m[0].length;
+  }
+  out += esc(src.slice(last));
+  return out;
+}
+function isMissingUrlsColumnError(e){
+  const m = String((e && (e.code || "")) || "") + " " + String((e && e.message) || e || "");
+  return m.includes("42703") || m.includes("PGRST204") ||
+    (m.includes("urls") && (m.includes("column") || m.includes("schema cache") || m.includes("does not exist")));
+}
 const store = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
@@ -806,8 +927,18 @@ async function dbLoadAll(){
     state.snapshotsLoaded = true; state.snapshotsUnavailable = false;
     return;
   }
+  const cardCols = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,version,created_at,updated_at";
+  let cardsRes = await sb.from(TABLES.cards).select(cardCols).order("created_at",{ascending:false});
+  if(cardsRes.error && isMissingUrlsColumnError(cardsRes.error)){
+    // urls列がまだ無い環境（schema.sql v2.2未実行）：列なしで読み、URLは内容末尾の【URL】記法で扱う
+    state.urlsUnavailable = true;
+    cardsRes = await sb.from(TABLES.cards)
+      .select(cardCols.replace(",urls","")).order("created_at",{ascending:false});
+  }else if(!cardsRes.error){
+    state.urlsUnavailable = false;
+  }
   const [cards,dests,cats,recs,hist] = await Promise.all([
-    sb.from(TABLES.cards).select("id,category,destination,content,priority,author,assignee,deadline,status,photos,rule_category_id,recurring_id,generated_on,version,created_at,updated_at").order("created_at",{ascending:false}),
+    Promise.resolve(cardsRes),
     sb.from(TABLES.destinations).select("*").order("sort_order",{ascending:true}),
     sb.from(TABLES.ruleCategories).select("*").order("created_at",{ascending:true}),
     sb.from(TABLES.recurring).select("*").order("created_at",{ascending:true}),
@@ -817,6 +948,7 @@ async function dbLoadAll(){
   state.cards = cards.data; state.destinations = dests.data;
   applyDestinationOrderFallback();
   state.ruleCategories = cats.data; state.recurring = recs.data; state.history = hist.data;
+  if(recs.data && recs.data.length) state.recurringUrlsUnavailable = !("urls" in recs.data[0]);
   await loadTemplates();
   await loadStaffTodos();
 }
@@ -853,6 +985,41 @@ async function dbDelete(kind, id){
   }
   const {error} = await sb.from(TABLES[kind]).delete().eq("id",id);
   if(error) throw error;
+}
+/* urls列が無い環境では、URLを内容末尾の【URL】記法に落として保存する（本体を止めない） */
+function withUrlFallback(kind, row){
+  const out = {...row};
+  const urls = normalizeUrls(out.urls);
+  delete out.urls;
+  out.content = appendFallbackUrls(out.content, urls);
+  return out;
+}
+async function dbInsertWithUrls(kind, row){
+  const unavailable = kind==="cards" ? state.urlsUnavailable : state.recurringUrlsUnavailable;
+  if(!demoMode && unavailable && "urls" in row) return dbInsert(kind, withUrlFallback(kind,row));
+  try{
+    return await dbInsert(kind, row);
+  }catch(e){
+    if(!demoMode && "urls" in row && isMissingUrlsColumnError(e)){
+      if(kind==="cards") state.urlsUnavailable = true; else state.recurringUrlsUnavailable = true;
+      return dbInsert(kind, withUrlFallback(kind,row));
+    }
+    throw e;
+  }
+}
+async function dbUpdateWithUrls(kind, id, patch, expectedVersion){
+  const unavailable = kind==="cards" ? state.urlsUnavailable : state.recurringUrlsUnavailable;
+  if(!demoMode && unavailable && "urls" in patch)
+    return dbUpdate(kind, id, withUrlFallback(kind,patch), expectedVersion);
+  try{
+    return await dbUpdate(kind, id, patch, expectedVersion);
+  }catch(e){
+    if(!demoMode && "urls" in patch && isMissingUrlsColumnError(e)){
+      if(kind==="cards") state.urlsUnavailable = true; else state.recurringUrlsUnavailable = true;
+      return dbUpdate(kind, id, withUrlFallback(kind,patch), expectedVersion);
+    }
+    throw e;
+  }
 }
 async function addHistory(action, summary, cardId){
   const row = {id:uid(), created_at:new Date().toISOString(), action, summary, card_id:cardId||null};
@@ -929,14 +1096,14 @@ async function generateRecurringCards(){
     const exists = state.cards.some(c=>c.recurring_id===rec.id && c.generated_on===today);
     if(!exists){
       const card = {
-        id:uid(), category:rec.category||"", destination:"全員", content:rec.content,
+        id:uid(), category:rec.category||"", destination:"全員", content:displayContent(rec),
         priority:rec.priority||"normal", author:rec.author||"定例", assignee:rec.assignee||"",
-        deadline:today, status:"new", photos:[], rule_category_id:null,
+        deadline:today, status:"new", photos:[], urls:urlsOf(rec), rule_category_id:null,
         recurring_id:rec.id, generated_on:today, version:1,
         created_at:new Date().toISOString(), updated_at:new Date().toISOString()
       };
       try{
-        const saved = await dbInsert("cards", card);
+        const saved = await dbInsertWithUrls("cards", card);
         state.cards.unshift(saved);
         await addHistory("定例", `定例「${rec.content}」がボードに出ました`, saved.id);
         changed = true;
@@ -1044,7 +1211,8 @@ function cardHTML(c, opts={}){
       ${c.recurring_id?`<span class="tag recurring">定例</span>`:""}
       ${deadlineTag(c)}
     </div>
-    <div class="content">${esc(c.content)}</div>
+    <div class="content">${linkifyContent(displayContent(c))}</div>
+    ${urlsHTML(c)}
     ${photos?`<div class="photos">${photos}</div>`:""}
     <div class="who"><span>${who}</span></div>
     ${move}
@@ -1100,13 +1268,14 @@ function printSheetHTML(list){
     const notes = [
       c.recurring_id ? "定例" : "",
       (c.photos&&c.photos.length) ? "写真あり" : "",
+      urlsOf(c).length ? `URL${urlsOf(c).length}件` : "",
       STATUS[c.status] ? `状態：${STATUS[c.status]}` : ""
     ].filter(Boolean).join("／");
     return `<tr>
       <td class="psCheck">□</td>
       <td class="psDest">${esc(c.destination)}</td>
       <td class="psCat">${esc(c.category||"—")}</td>
-      <td>${c.priority==="urgent"?'<span class="psImportant">重要</span>':""}${esc(c.content)}${notes?`<br><span class="psNote">${esc(notes)}</span>`:""}</td>
+      <td>${c.priority==="urgent"?'<span class="psImportant">重要</span>':""}${esc(displayContent(c))}${urlsOf(c).length?`<div class="psUrls">${urlsOf(c).map(u=>esc(u)).join("<br>")}</div>`:""}${notes?`<br><span class="psNote">${esc(notes)}</span>`:""}</td>
       <td class="psDeadline">${esc(printDeadlineLabel(c,today))}</td>
       <td class="psWho">${esc(c.assignee||"—")}</td>
       <td class="psWho">${esc(c.author||"—")}</td>
@@ -1273,9 +1442,9 @@ async function applyAiPreview(){
           if(res.row) replaceInState("cards", res.row);
         }else{
           const now = new Date().toISOString();
-          const row = await dbInsert("cards", {
+          const row = await dbInsertWithUrls("cards", {
             id:uid(), category:"", destination:"ルール", content:r.content, priority:"normal",
-            author:"AI整理", assignee:"", deadline:null, status:"rule", photos:[],
+            author:"AI整理", assignee:"", deadline:null, status:"rule", photos:[], urls:[],
             rule_category_id:catRow.id, recurring_id:null, generated_on:null, version:1,
             created_at:now, updated_at:now
           });
@@ -1353,7 +1522,8 @@ function renderCalendar(){
       ${selItems.length ? selItems.map(r=>`<div class="recRow"><div class="grow">
           <span class="when">${esc(recurringWhen(r))}</span>
           ${r.category?`<span class="tag">${esc(r.category)}</span>`:""}
-          <div>${esc(r.content)}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
+          <div>${linkifyContent(displayContent(r))}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
+          ${recUrlsHTML(r)}
         </div><button class="miniBtn" data-edit-rec="${r.id}">編集</button></div>`).join("")
         : `<div class="empty">この日の定例はありません</div>`}
       <div class="inlineForm"><button class="primaryBtn" data-add-rec-on="${calSelected}">＋ この日に定例を追加</button></div>
@@ -1375,7 +1545,8 @@ function renderRecurring(){
         <span class="when">${esc(recurringWhen(r))}</span>
         ${r.category?`<span class="tag">${esc(r.category)}</span>`:""}
         ${r.priority==="urgent"?`<span class="tag urgentTag">重要</span>`:""}
-        <div>${esc(r.content)}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
+        <div>${linkifyContent(displayContent(r))}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
+        ${recUrlsHTML(r)}
       </div>
       <button class="miniBtn" data-toggle-rec="${r.id}">${r.active?"有効":"停止中"}</button>
       <button class="miniBtn" data-edit-rec="${r.id}">編集</button>
@@ -1428,7 +1599,7 @@ function renderHistory(){
 }
 function renderSearch(){
   const q = state.search.toLowerCase();
-  const hit = c => [c.content,c.category,c.destination,c.author,c.assignee].join(" ").toLowerCase().includes(q);
+  const hit = c => [c.content,c.category,c.destination,c.author,c.assignee,...urlsOf(c)].join(" ").toLowerCase().includes(q);
   const board = state.cards.filter(c=>["new","todo","doing"].includes(c.status) && hit(c));
   const done  = state.cards.filter(c=>c.status==="done" && hit(c));
   const rules = state.cards.filter(c=>c.status==="rule" && hit(c));
@@ -1867,7 +2038,7 @@ function attachCardSwipe(el){
     // ステータス移動はカード下のボタンで。
     if(ev.pointerType==="touch" && window.matchMedia("(max-width:760px)").matches) return;
     if(ev.pointerType==="mouse" && ev.button!==0) return;
-    if(ev.target.closest("button,img,.selectCheck")) return;
+    if(ev.target.closest("button,img,.selectCheck,a")) return;
     startX=ev.clientX; startY=ev.clientY; dx=0; tracking=true; decided=false;
     history=[{x:ev.clientX,t:performance.now()}];
   });
@@ -1980,6 +2151,7 @@ function bindMainEvents(){
       if(el.dataset.swiped) return;
       if(ev.target.closest("[data-move]")) return;
       if(ev.target.closest(".selectCheck")) return;
+      if(ev.target.closest("a")) return; // URLリンクは別タブで開く（編集は開かない）
       const img = ev.target.closest(".photos img");
       if(img){
         const srcs = [...el.querySelectorAll(".photos img")].map(x=>x.src);
@@ -1990,7 +2162,7 @@ function bindMainEvents(){
       if(card) openCardModal(card);
     };
     el.ondragstart = ev=>{
-      if(ev.target.closest(".selectCheck")){ ev.preventDefault(); return; }
+      if(ev.target.closest(".selectCheck") || ev.target.closest("a")){ ev.preventDefault(); return; }
       ev.dataTransfer.setData("text/plain", el.dataset.card);
     };
     attachCardSwipe(el);
@@ -2420,7 +2592,8 @@ function openCardModal(card, presetDest, presetDeadline, presetAssignee){
   $("cardModalTitle").textContent = card
     ? (card.status==="rule" ? "ルールを編集" : "引き継ぎを編集")
     : (presetDest==="ルール" ? "ルールを追加" : "引き継ぎを追加");
-  $("fContent").value = card ? card.content : "";
+  $("fContent").value = card ? displayContent(card) : "";
+  $("fUrls").value = card ? urlsOf(card).join("\n") : "";
   $("fCategory").value = card ? (card.category||"") : "";
   $("fAuthor").value = card ? (card.author||"") : (state.myName || store.get("handover-author") || "");
   $("fAssignee").value = card ? (card.assignee||"") : (presetAssignee || "");
@@ -2474,6 +2647,8 @@ async function removeStoragePhotos(photos){
 async function saveCard(){
   const content = $("fContent").value.trim();
   if(!content){ toast("内容を入れてください"); $("fContent").focus(); return; }
+  const parsedUrls = parseUrlInput($("fUrls").value);
+  if(parsedUrls.error){ toast(parsedUrls.error); $("fUrls").focus(); return; }
   const destination = $("fDestination").value;
   const author = $("fAuthor").value.trim();
   if(author) store.set("handover-author", author);
@@ -2485,6 +2660,7 @@ async function saveCard(){
     deadline: $("fDeadline").value || null,
     priority: getSeg("fPrioritySeg","p") || "normal",
     photos: editingPhotos.slice(0,3),
+    urls: parsedUrls.urls,
     rule_category_id: isRule ? ($("fRuleCategory").value || null) : null
   };
   const btn = $("cardSaveBtn"); btn.disabled = true;
@@ -2495,7 +2671,7 @@ async function saveCard(){
       if(isRule && editingCard.status!=="rule") patch.status = "rule";
       if(!isRule && editingCard.status==="rule") patch.status = "new";
       const photoChanged = JSON.stringify(editingCard.photos||[]) !== JSON.stringify(patch.photos);
-      const r = await dbUpdate("cards", editingCard.id, patch, editingCard.version);
+      const r = await dbUpdateWithUrls("cards", editingCard.id, patch, editingCard.version);
       if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); closeCardModal(); await reloadAll(true); return; }
       replaceInState("cards", r.row);
       const removedPhotos = (editingCard.photos||[]).filter(p=>!patch.photos.includes(p));
@@ -2507,7 +2683,7 @@ async function saveCard(){
       toast("保存しました");
     }else{
       const now = new Date().toISOString();
-      const row = await dbInsert("cards", {
+      const row = await dbInsertWithUrls("cards", {
         id:uid(), ...patch, status: isRule ? "rule" : "new",
         recurring_id:null, generated_on:null, version:1, created_at:now, updated_at:now
       });
@@ -2573,7 +2749,8 @@ function toggleRecFields(){
 function openRecModal(rec, presetDate){
   editingRec = rec || null;
   $("recModalTitle").textContent = rec ? "定例を編集" : "定例を追加";
-  $("rContent").value = rec ? rec.content : "";
+  $("rContent").value = rec ? displayContent(rec) : "";
+  $("rUrls").value = rec ? urlsOf(rec).join("\n") : "";
   $("rCategory").value = rec ? (rec.category||"") : "";
   $("rAssignee").value = rec ? (rec.assignee||"") : "";
   setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : (presetDate ? "monthly" : "weekly"));
@@ -2591,24 +2768,27 @@ function closeRecModal(){ $("recModalBack").classList.remove("show"); editingRec
 async function saveRec(){
   const content = $("rContent").value.trim();
   if(!content){ toast("内容を入れてください"); return; }
+  const parsedUrls = parseUrlInput($("rUrls").value);
+  if(parsedUrls.error){ toast(parsedUrls.error); $("rUrls").focus(); return; }
   const recurrence = getSeg("rRecurrenceSeg","r");
   const patch = {
     content, category:$("rCategory").value.trim(), assignee:$("rAssignee").value.trim(),
     recurrence,
     weekday: recurrence==="weekly" ? Number($("rWeekday").value) : null,
     day_of_month: recurrence==="monthly" ? Math.min(31,Math.max(1,Number($("rDayOfMonth").value)||1)) : null,
-    priority: getSeg("rPrioritySeg","p") || "normal"
+    priority: getSeg("rPrioritySeg","p") || "normal",
+    urls: parsedUrls.urls
   };
   const btn = $("recSaveBtn"); btn.disabled = true;
   try{
     if(editingRec){
-      const r = await dbUpdate("recurring", editingRec.id, patch, editingRec.version);
+      const r = await dbUpdateWithUrls("recurring", editingRec.id, patch, editingRec.version);
       if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); closeRecModal(); await reloadAll(true); return; }
       replaceInState("recurring", r.row);
       await addHistory("定例", `定例「${content}」を編集しました`);
     }else{
       const now = new Date().toISOString();
-      const row = await dbInsert("recurring", {
+      const row = await dbInsertWithUrls("recurring", {
         id:uid(), ...patch, author:"定例", active:true, last_generated_on:null,
         version:1, created_at:now, updated_at:now
       });
@@ -2743,9 +2923,9 @@ async function downloadSnapshot(id){
     const sn = await fetchSnapshot(id);
     const cards = (sn.data && sn.data.cards) || [];
     const cell = v => '"' + String(v ?? "").replaceAll('"','""') + '"';
-    const rows = [["状態","宛先","区分","内容","記入者","担当者","期限","優先度","作成日時","更新日時"]];
-    for(const c of cards) rows.push([STATUS[c.status]||c.status, c.destination, c.category, c.content,
-      c.author, c.assignee, c.deadline||"", c.priority==="urgent"?"重要":"通常", c.created_at, c.updated_at]);
+    const rows = [["状態","宛先","区分","内容","URL","記入者","担当者","期限","優先度","作成日時","更新日時"]];
+    for(const c of cards) rows.push([STATUS[c.status]||c.status, c.destination, c.category, displayContent(c),
+      urlsOf(c).join(" "), c.author, c.assignee, c.deadline||"", c.priority==="urgent"?"重要":"通常", c.created_at, c.updated_at]);
     const csv = "﻿" + rows.map(r=>r.map(cell).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
@@ -2802,7 +2982,11 @@ async function restoreSnapshot(id){
       if(restoreStaff) inserts.push([TABLES.staff, d.staff]);
       for(const [t,rows] of inserts){
         if(rows && rows.length){
-          const {error} = await sb.from(t).insert(rows);
+          // urls列が無い環境では、URLを内容末尾の【URL】記法に落として戻す
+          let useRows = rows;
+          if(t===TABLES.cards && state.urlsUnavailable) useRows = rows.map(r=>withUrlFallback("cards", r));
+          if(t===TABLES.recurring && state.recurringUrlsUnavailable) useRows = rows.map(r=>withUrlFallback("recurring", r));
+          const {error} = await sb.from(t).insert(useRows);
           if(error) throw error;
         }
       }

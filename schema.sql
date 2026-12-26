@@ -430,3 +430,60 @@ begin
 exception when others then
   raise notice 'pg_cron の履歴自動削除設定をスキップしました（アプリを開いたときに画面側で削除されます）: %', sqlerrm;
 end $$;
+
+-- ============================================================
+-- v2.2 追加分（2026-12-27）
+-- カード・定例にURL（最大5件、http/httpsのみ画面側で検証）を追加。
+-- urls は jsonb 配列（例 ["https://example.com/"]）。
+-- 定例の自動生成でもURLをカードへ引き継ぎます。
+-- 既存データには触れません（列追加のみ、初期値は空配列）。
+-- 未実行の間もアプリは止まらず、URLは内容末尾の「【URL】」記法で
+-- 保存・表示されます（実行後に編集・保存すると urls 列へ移ります）。
+-- ============================================================
+alter table public.handover_cards
+  add column if not exists urls jsonb not null default '[]'::jsonb;
+alter table public.handover_recurring
+  add column if not exists urls jsonb not null default '[]'::jsonb;
+
+-- 定例カードの自動生成：URLも引き継ぐ形に差し替え（ジョブ登録は既存のまま）
+create or replace function public.handover_generate_recurring()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  today_jst date := (now() at time zone 'Asia/Tokyo')::date;
+  rec record;
+  new_id uuid;
+begin
+  for rec in
+    select * from public.handover_recurring
+    where active
+      and (last_generated_on is null or last_generated_on <> today_jst)
+      and (
+        recurrence = 'daily'
+        or (recurrence = 'weekly'  and weekday = extract(dow from today_jst)::integer)
+        or (recurrence = 'monthly' and day_of_month = extract(day from today_jst)::integer)
+      )
+  loop
+    if not exists (
+      select 1 from public.handover_cards
+      where recurring_id = rec.id and generated_on = today_jst
+    ) then
+      insert into public.handover_cards
+        (category, destination, content, priority, author, assignee, deadline,
+         status, photos, urls, recurring_id, generated_on)
+      values
+        (rec.category, '全員', rec.content, rec.priority, rec.author, rec.assignee,
+         today_jst, 'new', '[]'::jsonb, coalesce(rec.urls, '[]'::jsonb), rec.id, today_jst)
+      returning id into new_id;
+      insert into public.handover_history (action, summary, card_id)
+      values ('定例', '定例「' || rec.content || '」がボードに出ました', new_id);
+    end if;
+    update public.handover_recurring
+       set last_generated_on = today_jst, updated_at = now(), version = version + 1
+     where id = rec.id;
+  end loop;
+end;
+$$;
