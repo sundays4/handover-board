@@ -394,3 +394,39 @@ begin
 exception when others then
   raise notice 'realtime publication へのスタッフ追加をスキップしました: %', sqlerrm;
 end $$;
+
+-- ============================================================
+-- v2.1 追加分（2026-12-27）
+-- 変更履歴を3日で自動削除（サーバー側 pg_cron、毎日0:10 JST）。
+-- アプリを開いたときの画面側削除と二重化しています。
+-- 完了カードのアーカイブ（完了から3日）は画面側の表示判定のみで、
+-- データは消しません（検索と「アーカイブも表示」で見られます）。
+-- 既存テーブル・既存データ（履歴の3日より古い分を除く）には触れません。
+-- ============================================================
+create or replace function public.handover_prune_history()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.handover_history
+   where created_at < now() - interval '3 days';
+$$;
+
+-- pg_cron が使える環境だけジョブ登録（使えなくてもSQL全体は失敗しません。
+-- その場合もアプリを開いたときに画面側で3日より古い履歴を削除します）
+do $$
+begin
+  create extension if not exists pg_cron;
+  -- 同名ジョブがあれば作り直す
+  if exists (select 1 from cron.job where jobname = 'handover-history-prune-daily') then
+    perform cron.unschedule('handover-history-prune-daily');
+  end if;
+  perform cron.schedule(
+    'handover-history-prune-daily',
+    '10 15 * * *',  -- UTC 15:10 = JST 0:10
+    $job$select public.handover_prune_history()$job$
+  );
+exception when others then
+  raise notice 'pg_cron の履歴自動削除設定をスキップしました（アプリを開いたときに画面側で削除されます）: %', sqlerrm;
+end $$;

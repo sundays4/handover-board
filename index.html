@@ -59,6 +59,11 @@ header .spacer{flex:1}
   font-size:13px;font-weight:600;color:var(--ink);box-shadow:var(--shadow);max-width:150px}
 .tabLabelShort{display:none}
 .staffNameBtn{flex:1;text-align:left;font-weight:600;padding:4px 2px;min-width:0}
+.breadcrumb{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);margin-bottom:4px}
+.breadcrumb button{color:var(--accent);font-weight:600;padding:4px 2px}
+.breadcrumb .crumbSep{color:var(--muted)}
+.breadcrumb strong{color:var(--ink)}
+.staffPageTitle{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:2px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .selfTag{background:var(--accent);color:#fff}
 .todoRow{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);
   border-radius:14px;padding:9px 13px;margin-bottom:7px}
@@ -433,7 +438,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.0（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.1（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -856,6 +861,32 @@ async function addHistory(action, summary, cardId){
     state.history.unshift(saved);
   }catch(e){ /* 履歴の失敗で本処理は止めない */ }
 }
+/* 変更履歴は3日で自動削除（v2.1〜）。
+   サーバー側 pg_cron（毎日0:10 JST、schema.sql v2.1追加分）と、
+   アプリを開いたときの画面側削除の二重化。画面側は1日1回だけ実行する。 */
+const HISTORY_KEEP_MS = 3*24*60*60*1000;
+let lastHistoryPruneDate = "";
+async function pruneOldHistory(){
+  const today = todayJST();
+  if(lastHistoryPruneDate === today) return;
+  lastHistoryPruneDate = today;
+  const cutoffMs = Date.now() - HISTORY_KEEP_MS;
+  const cutoffIso = new Date(cutoffMs).toISOString();
+  try{
+    if(demoMode){
+      demoDB = demoDB || demoLoad();
+      demoDB.history = (demoDB.history||[]).filter(h=>new Date(h.created_at).getTime() >= cutoffMs);
+      demoSave(demoDB);
+    }else if(sb){
+      const {error} = await sb.from(TABLES.history).delete().lt("created_at", cutoffIso);
+      if(error) throw error;
+    }
+    state.history = state.history.filter(h=>new Date(h.created_at).getTime() >= cutoffMs);
+  }catch(e){
+    console.error("古い履歴の自動削除に失敗", e);
+    lastHistoryPruneDate = ""; // 次の読み込みで再試行
+  }
+}
 function replaceInState(kind, row){
   const arr = state[kind]; const i = arr.findIndex(x=>x.id===row.id);
   if(i>=0) arr[i]=row; else arr.unshift(row);
@@ -866,6 +897,7 @@ async function reloadAll(silent){
   reloadRunning = true;
   try{
     await dbLoadAll();
+    await pruneOldHistory();
     await generateRecurringCards();
     await ensureDailySnapshot();
     render();
@@ -954,10 +986,13 @@ function sortByDeadline(list){
     return a[1]-b[1];
   }).map(x=>x[0]);
 }
+/* 完了カードは完了から3日でアーカイブ行き（v2.1〜、旧7日）。
+   データ自体は消さない。完了タブでは隠れ、「アーカイブも表示」と検索では見られる。 */
+const DONE_ARCHIVE_MS = 3*24*60*60*1000;
 function isArchivedDone(c){
   if(c.status!=="done") return false;
   const t = new Date(c.updated_at || c.created_at).getTime();
-  return !isNaN(t) && Date.now() - t > 7*24*60*60*1000;
+  return !isNaN(t) && Date.now() - t > DONE_ARCHIVE_MS;
 }
 function isDataPhoto(p){ return typeof p==="string" && p.startsWith("data:"); }
 function photoSrc(p){
@@ -1135,9 +1170,9 @@ function renderDone(){
   const list = state.showArchivedDone ? all : all.filter(c=>!isArchivedDone(c));
   return `<div class="panel"><h2>完了（${list.length}件）</h2>
     <label class="archiveToggle"><input type="checkbox" id="archiveToggle" ${state.showArchivedDone?"checked":""}>
-      アーカイブも表示（完了から7日より前 ${archived.length}件）</label>
+      アーカイブも表示（完了から3日より前 ${archived.length}件）</label>
     ${list.length ? `<div class="listGrid">${list.map(c=>cardHTML(c)).join("")}</div>`
-                   : `<div class="empty">${archived.length ? "直近7日の完了はありません（アーカイブにあります）" : "完了した引き継ぎはまだありません"}</div>`}
+                   : `<div class="empty">${archived.length ? "直近3日の完了はありません（アーカイブにあります）" : "完了した引き継ぎはまだありません"}</div>`}
   </div>`;
 }
 function renderRules(){
@@ -1382,6 +1417,7 @@ function renderHistory(){
     </div>`).join("");
   }
   return `<div class="panel"><h2>変更履歴</h2>
+    <div class="fixedNote" style="margin-bottom:8px">履歴は3日で自動削除されます。完了した引継ぎも、完了から3日でアーカイブに入ります（検索では見つかります）。</div>
     ${list.length ? list.map(h=>`<div class="histRow"><time>${fmtDateTime(h.created_at)}</time>${esc(h.summary)}</div>`).join("")
                    : `<div class="empty">履歴はまだありません</div>`}
     <h3>自動バックアップ一覧</h3>
@@ -1578,12 +1614,20 @@ function renderMyNameSelect(){
   const dl = $("staffList");
   if(dl) dl.innerHTML = names.map(n=>`<option value="${esc(n)}">`).join("");
 }
+/* 個人ページへ階層移動（スタッフ ＞ 名前）。検索中でも個人ページを出すため検索は外す */
+function openStaffPage(name){
+  state.selectedStaff = name;
+  state.tab = "staff";
+  if(state.search){ state.search = ""; const sbx = $("searchBox"); if(sbx) sbx.value = ""; }
+  render();
+  window.scrollTo({top:0});
+}
 function renderStaff(){
   const sel = state.selectedStaff;
   if(sel && state.staff.some(x=>x.name===sel)) return renderStaffPage(sel);
   let html = `<div class="panel"><h2>スタッフ（${state.staff.length}人）</h2>
     <div class="fixedNote">名前をタップすると、その人のページ（担当の引継ぎ・TODO）が開きます。
-    ≡ を掴んでドラッグすると並び替えできます。上の「自分を選ぶ」で自分を設定すると、記入者に自動で入ります。</div>
+    ≡ を掴んでドラッグすると並び替えできます。上の「自分を選ぶ」で名前を選ぶと、自分のページへ移動し、記入者にも自動で入ります。</div>
     <div style="height:8px"></div>
     <div class="destList" id="staffListRows">`;
   html += state.staff.map(x=>{
@@ -1617,8 +1661,11 @@ function renderStaffPage(name){
       <button type="button" class="todoDel" data-todo-delete="${t.id}" aria-label="TODOを削除">×</button>
     </div>`;
   return `<div class="panel">
-    <button class="miniBtn" id="staffBackBtn">‹ スタッフ一覧へ</button>
-    <h2 style="margin-top:10px">${esc(name)}${name===state.myName?' <span class="tag selfTag">自分</span>':""}</h2>
+    <nav class="breadcrumb" aria-label="階層">
+      <button type="button" id="staffBackBtn">‹ スタッフ</button>
+      <span class="crumbSep">›</span><strong>${esc(name)}</strong>
+    </nav>
+    <div class="staffPageTitle">${esc(name)}${name===state.myName?' <span class="tag selfTag">自分</span>':""}</div>
     ${name!==state.myName?`<div class="inlineForm" style="margin:0 0 6px">
       <button class="miniBtn" data-set-myself="${esc(name)}">自分に設定する</button></div>`:""}
     <h3>TODO（未完了 ${open.length}件）</h3>
@@ -2093,7 +2140,7 @@ function bindMainEvents(){
   });
   // スタッフ
   area.querySelectorAll("[data-open-staff]").forEach(btn=>{
-    btn.onclick = ()=>{ state.selectedStaff = btn.dataset.openStaff; render(); };
+    btn.onclick = ()=>openStaffPage(btn.dataset.openStaff);
   });
   area.querySelectorAll("[data-delete-staff]").forEach(btn=>{
     btn.onclick = ()=>deleteStaff(btn.dataset.deleteStaff);
@@ -2875,11 +2922,22 @@ function bindStaticEvents(){
     state.myName = e.target.value;
     store.set("handover-my-name", state.myName);
     if(state.myName) store.set("handover-author", state.myName);
-    toast(state.myName ? `自分を「${state.myName}」に設定しました` : "自分の設定を外しました");
-    render();
+    if(state.myName && state.staff.some(x=>x.name===state.myName)){
+      toast(`自分を「${state.myName}」に設定しました`);
+      openStaffPage(state.myName); // 名前を選んだら自分のページへ階層移動
+    }else{
+      toast(state.myName ? `自分を「${state.myName}」に設定しました` : "自分の設定を外しました");
+      render();
+    }
   });
   document.querySelectorAll("#tabs .tab").forEach(t=>{
-    t.onclick = ()=>{ state.tab = t.dataset.tab; render(); };
+    t.onclick = ()=>{
+      state.tab = t.dataset.tab;
+      // スタッフタブを開いたら、まず自分のページ（戻れば一覧）
+      if(state.tab==="staff" && state.myName && state.staff.some(x=>x.name===state.myName))
+        state.selectedStaff = state.myName;
+      render();
+    };
   });
   $("destChips").addEventListener("click", e=>{
     const chip = e.target.closest("[data-dest]");
