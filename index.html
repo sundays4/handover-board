@@ -203,10 +203,14 @@ body.listDragging{-webkit-user-select:none;user-select:none}
   background:var(--red);color:#fff;font-size:14px;line-height:1}
 .addPhotoBtn{width:78px;height:78px;border-radius:14px;border:1.5px dashed rgba(0,113,227,.45);background:rgba(0,113,227,.05);
   color:var(--accent);font-size:12px;font-weight:600}
-.modalBtns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.modalBtns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;position:sticky;bottom:-22px;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:3}
 .modalBtns .primaryBtn{flex:1;padding:13px}
 .cancelBtn{padding:13px 18px;border-radius:980px;background:rgba(120,120,128,.12);font-weight:600;color:var(--ink)}
-.deleteBtn{padding:13px 16px;border-radius:980px;background:rgba(215,0,21,.08);font-weight:600;color:var(--red)}
+.deleteBtn{padding:13px 18px;min-height:48px;border-radius:980px;background:rgba(215,0,21,.10);font-weight:700;color:var(--red);touch-action:manipulation}
+.deleteBtn:active{transform:scale(.94);background:rgba(215,0,21,.24)}
+.deleteBtn.armed,.cardDeleteBtn.armed{background:var(--red);color:#fff}
+.moveRow button.cardDeleteBtn{flex:0 0 auto;min-width:64px;min-height:38px;background:rgba(215,0,21,.09);color:var(--red);font-weight:700;touch-action:manipulation}
+.moveRow button.cardDeleteBtn:active{transform:scale(.94);background:rgba(215,0,21,.24)}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px) scale(.97);
   background:rgba(29,29,31,.94);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
   opacity:0;pointer-events:none;transition:all .3s var(--spring);z-index:90;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
@@ -447,7 +451,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.2（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.3（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -504,7 +508,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
       <input type="file" id="photoInput" accept="image/*" multiple style="display:none">
     </div>
     <div class="modalBtns">
-      <button class="deleteBtn" id="cardDeleteBtn" style="display:none">削除</button>
+      <button type="button" class="deleteBtn" id="cardDeleteBtn" style="display:none">削除</button>
       <button class="cancelBtn" id="cardCancelBtn">キャンセル</button>
       <button class="primaryBtn" id="cardSaveBtn">保存</button>
     </div>
@@ -981,10 +985,18 @@ async function dbUpdate(kind, id, patch, expectedVersion){
 }
 async function dbDelete(kind, id){
   if(demoMode){
-    demoDB[kind] = demoDB[kind].filter(x=>x.id!==id); demoSave(demoDB); return;
+    const before = demoDB[kind].length;
+    demoDB[kind] = demoDB[kind].filter(x=>x.id!==id); demoSave(demoDB);
+    if(demoDB[kind].length === before)
+      throw new Error("サーバーで削除できませんでした（既に削除されているか、削除権限がありません）");
+    return;
   }
-  const {error} = await sb.from(TABLES[kind]).delete().eq("id",id);
+  // .select() で実際に消えた行を確認する。RLS等で0件削除でも
+  // Supabaseはエラーにならないため、確認しないと「消えたつもり」で復活する
+  const {data,error} = await sb.from(TABLES[kind]).delete().eq("id",id).select("id");
   if(error) throw error;
+  if(!data || data.length===0)
+    throw new Error("サーバーで削除できませんでした（既に削除されているか、削除権限がありません）");
 }
 /* urls列が無い環境では、URLを内容末尾の【URL】記法に落として保存する（本体を止めない） */
 function withUrlFallback(kind, row){
@@ -1190,16 +1202,17 @@ function cardHTML(c, opts={}){
     c.assignee ? `担当：${esc(c.assignee)}` : "",
     fmtDateTime(c.created_at)
   ].filter(Boolean).join("　");
-  let move = "";
+  const btns = [];
   if(!opts.noMove && c.status!=="rule"){
-    const btns = [];
     for(const s of ["new","todo","doing"]){
-      if(s!==c.status) btns.push(`<button data-move="${s}" data-id="${c.id}">${STATUS[s]}へ</button>`);
+      if(s!==c.status) btns.push(`<button type="button" data-move="${s}" data-id="${c.id}">${STATUS[s]}へ</button>`);
     }
-    if(c.status!=="done") btns.push(`<button class="doneBtn" data-move="done" data-id="${c.id}">完了にする</button>`);
-    else btns.push(`<button data-move="todo" data-id="${c.id}">未対応に戻す</button>`);
-    move = `<div class="moveRow">${btns.join("")}</div>`;
+    if(c.status!=="done") btns.push(`<button type="button" class="doneBtn" data-move="done" data-id="${c.id}">完了にする</button>`);
+    else btns.push(`<button type="button" data-move="todo" data-id="${c.id}">未対応に戻す</button>`);
   }
+  // 削除はカード上からも（編集画面を開かなくてよい）。完了・ルール・検索・個人ページでも同じ
+  btns.push(`<button type="button" class="cardDeleteBtn" data-delete-card="${c.id}" aria-label="このカードを削除">削除</button>`);
+  const move = `<div class="moveRow">${btns.join("")}</div>`;
   const dst = deadlineState(c);
   const checked = selectedCards.has(c.id);
   return `<article class="card${c.priority==="urgent"?" urgent":""}${dst?" "+dst:""}${checked?" selected":""}" data-card="${c.id}" draggable="${c.status!=="rule" && c.status!=="done"}">
@@ -2146,10 +2159,13 @@ function bindMainEvents(){
   area.querySelectorAll("[data-move]").forEach(btn=>{
     btn.onclick = ev=>{ ev.stopPropagation(); moveCard(btn.dataset.id, btn.dataset.move); };
   });
+  area.querySelectorAll("[data-delete-card]").forEach(btn=>{
+    btn.onclick = ev=>{ ev.stopPropagation(); ev.preventDefault(); armOrDeleteCard(btn, btn.dataset.deleteCard); };
+  });
   area.querySelectorAll("[data-card]").forEach(el=>{
     el.onclick = ev=>{
       if(el.dataset.swiped) return;
-      if(ev.target.closest("[data-move]")) return;
+      if(ev.target.closest("[data-move],[data-delete-card]")) return;
       if(ev.target.closest(".selectCheck")) return;
       if(ev.target.closest("a")) return; // URLリンクは別タブで開く（編集は開かない）
       const img = ev.target.closest(".photos img");
@@ -2162,7 +2178,7 @@ function bindMainEvents(){
       if(card) openCardModal(card);
     };
     el.ondragstart = ev=>{
-      if(ev.target.closest(".selectCheck") || ev.target.closest("a")){ ev.preventDefault(); return; }
+      if(ev.target.closest(".selectCheck") || ev.target.closest("a") || ev.target.closest("[data-delete-card]")){ ev.preventDefault(); return; }
       ev.dataTransfer.setData("text/plain", el.dataset.card);
     };
     attachCardSwipe(el);
@@ -2601,7 +2617,9 @@ function openCardModal(card, presetDest, presetDeadline, presetAssignee){
   setSeg("fPrioritySeg","p", card ? card.priority : "normal");
   refreshDestSelect(card ? card.destination : (presetDest || "全員"));
   if(card && card.rule_category_id) $("fRuleCategory").value = card.rule_category_id;
-  $("cardDeleteBtn").style.display = card ? "block" : "none";
+  const delBtn = $("cardDeleteBtn");
+  delBtn.style.display = card ? "block" : "none";
+  delBtn.dataset.armed = ""; delBtn.classList.remove("armed"); delBtn.textContent = "削除";
   renderPhotoEdit();
   $("cardModalBack").classList.add("show");
   snapshotForm("cardModalBack");
@@ -2699,17 +2717,50 @@ async function saveCard(){
   }catch(e){ console.error(e); toast("保存に失敗しました：" + (e.message||e)); }
   finally{ btn.disabled = false; }
 }
-async function deleteCard(){
-  if(!editingCard) return;
-  if(!confirm("このカードを削除しますか？\n削除すると戻せません（履歴には残ります）。")) return;
-  try{
-    const delPhotos = editingCard.photos || [];
-    await dbDelete("cards", editingCard.id);
-    removeStoragePhotos(delPhotos);
-    state.cards = state.cards.filter(c=>c.id!==editingCard.id);
-    await addHistory("削除", `「${editingCard.content.slice(0,30)}」を削除しました`, editingCard.id);
-    closeCardModal(); render(); toast("削除しました");
-  }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
+/* 削除確認はブラウザ標準の confirm() を使わない。
+   端末・ブラウザによっては confirm が表示されず false が返り、
+   「押しても何も起きない」になるため。1回目で赤く「本当に削除する」に
+   変わり、5秒以内にもう1回押すと削除する2段階方式にする */
+function armOrDeleteCard(btn, id){
+  if(btn.dataset.armed === "1"){ deleteCardById(id); return; }
+  btn.dataset.armed = "1";
+  btn.classList.add("armed");
+  btn.textContent = "本当に削除する";
+  toast("もう一度押すと削除します（戻せません）");
+  setTimeout(()=>{
+    if(btn.isConnected && btn.dataset.armed === "1"){
+      btn.dataset.armed = ""; btn.classList.remove("armed"); btn.textContent = "削除";
+    }
+  }, 5000);
+}
+function deleteCard(){
+  if(!editingCard){ toast("削除するカードが開かれていません"); return; }
+  armOrDeleteCard($("cardDeleteBtn"), editingCard.id);
+}
+/* 楽観更新：確認後は即座に画面から消し、保存は裏で。失敗時のみ戻して理由を表示 */
+function deleteCardById(id){
+  const idx = state.cards.findIndex(c=>c.id===id);
+  if(idx<0){ toast("このカードは既に削除されています"); render(); return; }
+  const card = state.cards[idx];
+  const wasSelected = selectedCards.has(id);
+  state.cards = state.cards.filter(c=>c.id!==id);
+  selectedCards.delete(id);
+  if(editingCard && editingCard.id===id) closeCardModal();
+  render(); toast("削除しました");
+  beginMutation();
+  dbDelete("cards", id)
+    .then(()=>{
+      removeStoragePhotos(card.photos || []);
+      addHistory("削除", `「${String(card.content||"").slice(0,30)}」を削除しました`, id);
+    })
+    .catch(e=>{
+      console.error(e);
+      if(!state.cards.some(c=>c.id===id))
+        state.cards.splice(Math.min(idx, state.cards.length), 0, card);
+      if(wasSelected) selectedCards.add(id);
+      render(); toast("削除に失敗しました： " + (e.message||e));
+    })
+    .finally(endMutation);
 }
 
 /* 写真の圧縮（最大1280px・JPEG） */
