@@ -259,6 +259,59 @@ body.destDragging{-webkit-user-select:none;user-select:none}
 #initError{display:none;max-width:480px;margin:18vh auto;padding:26px;background:#fff;border-radius:20px;
   box-shadow:var(--shadow);text-align:center}
 #initError h2{margin:0 0 8px;font-size:19px}
+
+/* 印刷用チェック選択 */
+.card.selected{outline:2px solid var(--accent);outline-offset:-1px;background:#f2f8ff}
+.selectCheck{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px 0 -4px -8px;
+  border-radius:10px;cursor:pointer;flex:0 0 auto}
+.selectCheck input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer;margin:0}
+#selectBar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+  z-index:46;display:none;align-items:center;gap:8px;padding:9px 10px 9px 16px;border-radius:999px;
+  background:rgba(29,29,31,.95);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.28);
+  opacity:0;transition:all .3s var(--spring);max-width:94vw;white-space:nowrap}
+#selectBar.show{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
+#selectBar .selCount{font-weight:700;font-size:14px}
+#selectBar button{padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:13.5px}
+#selectBar button.printBtn{background:var(--accent)}
+body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
+/* 朝礼シート（プレビュー＆印刷共通） */
+#printModalBack .modal{width:min(820px,100%)}
+#printPreview{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#printPreview .printSheet{min-width:620px}
+.printSheet{background:#fff;color:#000;border:1px solid #999;padding:18px 20px;font-size:13px;line-height:1.5}
+.printSheet .psHead{display:flex;align-items:flex-end;gap:16px;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:10px}
+.printSheet .psTitle{font-size:24px;font-weight:800;letter-spacing:.08em}
+.printSheet .psDate{font-size:14px;font-weight:700}
+.printSheet .psMeta{margin-left:auto;display:flex;gap:10px;align-items:flex-end;font-size:12px}
+.printSheet .psPresenter{border-bottom:1.5px solid #000;min-width:130px;height:26px}
+.printSheet .psStamp{width:52px;height:52px;border:1.5px solid #000;display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#333}
+.printSheet table{width:100%;border-collapse:collapse}
+.printSheet th,.printSheet td{border:1.5px solid #000;padding:7px 8px;vertical-align:top;text-align:left;word-break:break-word}
+.printSheet th{background:#ddd;font-weight:800;font-size:12.5px;text-align:center}
+.printSheet td.psCheck{width:30px;text-align:center;font-size:17px}
+.printSheet td.psDest{width:74px;font-weight:700}
+.printSheet td.psCat{width:64px}
+.printSheet td.psDeadline{width:76px;font-weight:700}
+.printSheet td.psWho{width:64px}
+.printSheet .psImportant{font-weight:800;border:1.5px solid #000;padding:0 4px;margin-right:5px;white-space:nowrap}
+.printSheet .psNote{font-size:11.5px;color:#222;white-space:nowrap}
+.printSheet.roomy td{padding:13px 8px}
+.printSheet.roomy{font-size:14px}
+.printSheet.compact td{padding:4px 7px}
+.printSheet.compact{font-size:12px}
+.printSheet .psFoot{margin-top:8px;font-size:11.5px;color:#222;display:flex;justify-content:space-between}
+#printArea{display:none}
+@media print{
+  @page{size:A4 portrait;margin:11mm}
+  body{background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+  #printArea .printSheet{border:none;padding:0}
+  #printArea .printSheet th{background:#ddd!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea tr{page-break-inside:avoid}
+  #printArea thead{display:table-header-group}
+}
 @media (prefers-reduced-transparency:reduce){
   header,.loginCard,.column,.panel{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
@@ -311,6 +364,12 @@ body.destDragging{-webkit-user-select:none;user-select:none}
   .moveRow{margin-top:8px}
   .moveRow button{padding:6px 4px;font-size:12px}
   #addBtn{right:16px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px}
+  #selectBar{bottom:calc(76px + env(safe-area-inset-bottom));max-width:96vw;padding:8px 8px 8px 13px;gap:6px}
+  #selectBar button{padding:8px 10px;font-size:13px}
+  body.hasSelection #addBtn{bottom:calc(146px + env(safe-area-inset-bottom))}
+  .printSheet{padding:12px 10px;font-size:12px}
+  .printSheet .psTitle{font-size:20px}
+  .printSheet .psPresenter{min-width:84px}
   #toast{bottom:calc(152px + env(safe-area-inset-bottom))}
   .calDay{min-height:54px;padding:3px}
   .calItem{font-size:9.5px}
@@ -358,10 +417,29 @@ body.destDragging{-webkit-user-select:none;user-select:none}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v1.7（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v1.8（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
+
+<div id="selectBar" role="toolbar" aria-label="印刷するカードの選択">
+  <span class="selCount" id="selCount">0件選択中</span>
+  <button type="button" id="selectAllBtn">すべて選択</button>
+  <button type="button" id="clearSelectBtn">解除</button>
+  <button type="button" class="printBtn" id="printSelectBtn">印刷</button>
+</div>
+
+<div class="modalBack" id="printModalBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="朝礼シートの印刷プレビュー">
+    <h2>朝礼シート（選択した分だけ）</h2>
+    <div id="printPreview"></div>
+    <div class="modalBtns">
+      <button class="cancelBtn" id="printCloseBtn">閉じる</button>
+      <button class="primaryBtn" id="printDoBtn">この内容で印刷</button>
+    </div>
+  </div>
+</div>
+<div id="printArea" aria-hidden="true"></div>
 
 <div class="modalBack" id="cardModalBack">
   <div class="modal" role="dialog" aria-modal="true">
@@ -510,6 +588,7 @@ let state = {
   showArchivedDone: false
 };
 let editingCard = null;
+const selectedCards = new Set(); // 印刷用チェック選択（再描画・画面遷移でも保持）
 let aiPreview = null;        // AI整理の提案（承認前）
 let calCursor = null;        // カレンダー表示月 {y,m}
 let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
@@ -834,8 +913,10 @@ function cardHTML(c, opts={}){
     move = `<div class="moveRow">${btns.join("")}</div>`;
   }
   const dst = deadlineState(c);
-  return `<article class="card${c.priority==="urgent"?" urgent":""}${dst?" "+dst:""}" data-card="${c.id}" draggable="${c.status!=="rule" && c.status!=="done"}">
+  const checked = selectedCards.has(c.id);
+  return `<article class="card${c.priority==="urgent"?" urgent":""}${dst?" "+dst:""}${checked?" selected":""}" data-card="${c.id}" draggable="${c.status!=="rule" && c.status!=="done"}">
     <div class="meta">
+      <label class="selectCheck" title="印刷する分にチェック"><input type="checkbox" data-select-card="${c.id}" ${checked?"checked":""} aria-label="印刷する分に選択"></label>
       <span class="tag dest">${esc(c.destination)}</span>
       ${c.category?`<span class="tag">${esc(c.category)}</span>`:""}
       ${c.priority==="urgent"?`<span class="tag urgentTag">重要</span>`:""}
@@ -848,6 +929,92 @@ function cardHTML(c, opts={}){
     ${move}
   </article>`;
 }
+
+/* ---------- 朝礼印刷（チェックした分だけ） ---------- */
+function pruneSelection(){
+  const ids = new Set(state.cards.map(c=>c.id));
+  for(const id of [...selectedCards]) if(!ids.has(id)) selectedCards.delete(id);
+}
+function updateSelectBar(){
+  pruneSelection();
+  const n = selectedCards.size;
+  $("selCount").textContent = `${n}件選択中`;
+  $("selectBar").classList.toggle("show", n>0);
+  document.body.classList.toggle("hasSelection", n>0);
+}
+function printRank(c, today){
+  if(c.priority==="urgent") return 0;                       // 重要
+  if(c.deadline && c.deadline < today && c.status!=="done" && c.status!=="rule") return 1; // 期限切れ
+  if(c.deadline === today && c.status!=="done" && c.status!=="rule") return 2;            // 今日期限
+  if(c.recurring_id && c.generated_on === today) return 3;  // 今日の定例
+  return 4;
+}
+function sortForPrint(list){
+  const today = todayJST();
+  const destOrder = new Map(state.destinations.map((d,i)=>[d.name,i]));
+  return [...list].sort((a,b)=>{
+    const ra=printRank(a,today), rb=printRank(b,today);
+    if(ra!==rb) return ra-rb;
+    const da=destOrder.has(a.destination)?destOrder.get(a.destination):999;
+    const db=destOrder.has(b.destination)?destOrder.get(b.destination):999;
+    if(da!==db) return da-db;
+    const la=a.deadline||"9999-12-31", lb=b.deadline||"9999-12-31";
+    if(la!==lb) return la<lb?-1:1;
+    return String(a.created_at||"")<String(b.created_at||"")?-1:1;
+  });
+}
+function printDeadlineLabel(c, today){
+  if(!c.deadline) return "—";
+  const d = `${Number(c.deadline.slice(5,7))}/${Number(c.deadline.slice(8,10))}（${WEEKDAYS[weekdayOf(c.deadline)]}）`;
+  if(c.status!=="done" && c.status!=="rule" && c.deadline<today) return d+" 期限切れ";
+  if(c.status!=="done" && c.status!=="rule" && c.deadline===today) return d+" 今日まで";
+  return d;
+}
+function printSheetHTML(list){
+  const today = todayJST();
+  const dateLabel = `${Number(today.slice(0,4))}年${Number(today.slice(5,7))}月${Number(today.slice(8,10))}日（${WEEKDAYS[weekdayOf(today)]}）`;
+  const sorted = sortForPrint(list);
+  const sizeCls = sorted.length<=8 ? " roomy" : sorted.length>16 ? " compact" : "";
+  const rows = sorted.map(c=>{
+    const notes = [
+      c.recurring_id ? "定例" : "",
+      (c.photos&&c.photos.length) ? "写真あり" : "",
+      STATUS[c.status] ? `状態：${STATUS[c.status]}` : ""
+    ].filter(Boolean).join("／");
+    return `<tr>
+      <td class="psCheck">□</td>
+      <td class="psDest">${esc(c.destination)}</td>
+      <td class="psCat">${esc(c.category||"—")}</td>
+      <td>${c.priority==="urgent"?'<span class="psImportant">重要</span>':""}${esc(c.content)}${notes?`<br><span class="psNote">${esc(notes)}</span>`:""}</td>
+      <td class="psDeadline">${esc(printDeadlineLabel(c,today))}</td>
+      <td class="psWho">${esc(c.assignee||"—")}</td>
+      <td class="psWho">${esc(c.author||"—")}</td>
+    </tr>`;
+  }).join("");
+  return `<div class="printSheet${sizeCls}">
+    <div class="psHead">
+      <div><div class="psTitle">引継ぎ事項</div><div class="psDate">${dateLabel}</div></div>
+      <div class="psMeta"><span>発表者</span><span class="psPresenter"></span><span class="psStamp">担当印</span></div>
+    </div>
+    <table><thead><tr>
+      <th>✓</th><th>宛先</th><th>区分</th><th>内容</th><th>期限</th><th>担当</th><th>記入者</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+    <div class="psFoot"><span>ホテルサンデイズ奄美　引継ボード</span><span>全${sorted.length}件</span></div>
+  </div>`;
+}
+function selectedCardList(){
+  pruneSelection();
+  return state.cards.filter(c=>selectedCards.has(c.id));
+}
+function openPrintPreview(){
+  const list = selectedCardList();
+  if(!list.length){ toast("印刷するカードにチェックしてください"); return; }
+  const html = printSheetHTML(list);
+  $("printPreview").innerHTML = html;
+  $("printArea").innerHTML = html;
+  $("printModalBack").classList.add("show");
+}
+function closePrintPreview(){ $("printModalBack").classList.remove("show"); }
 function renderDestChips(){
   const names = ["すべて", ...destNames()];
   const open = state.cards.filter(c=>["new","todo","doing"].includes(c.status));
@@ -1315,6 +1482,7 @@ function render(){
     if(state.history.length) store.set("handover-history-seen", state.history[0].created_at);
   }
   updateHistoryBadge();
+  updateSelectBar();
   bindMainEvents();
 }
 
@@ -1329,6 +1497,7 @@ async function moveCard(id, toStatus){
     const r = await dbUpdate("cards", id, {status:toStatus}, card.version);
     if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); await reloadAll(true); return; }
     replaceInState("cards", r.row);
+    if(toStatus==="done") selectedCards.delete(id); // 完了にした分は印刷選択から外す
     await addHistory("移動", `「${card.content.slice(0,30)}」を${from}→${STATUS[toStatus]}へ（${card.author||"記入者不明"}）`, id);
     render();
     toast(toStatus==="done" ? "完了にしました" : `${STATUS[toStatus]}へ移しました`);
@@ -1354,7 +1523,7 @@ function attachCardSwipe(el){
     // ステータス移動はカード下のボタンで。
     if(ev.pointerType==="touch" && window.matchMedia("(max-width:760px)").matches) return;
     if(ev.pointerType==="mouse" && ev.button!==0) return;
-    if(ev.target.closest("button,img")) return;
+    if(ev.target.closest("button,img,.selectCheck")) return;
     startX=ev.clientX; startY=ev.clientY; dx=0; tracking=true; decided=false;
     history=[{x:ev.clientX,t:performance.now()}];
   });
@@ -1449,6 +1618,16 @@ function bindMainEvents(){
     // 再描画後も見ていた列に戻す（リアルタイム更新で先頭へ飛ばない）
     if(window.matchMedia("(max-width:760px)").matches) scrollToCol(state.phoneCol, false);
   }
+  area.querySelectorAll("[data-select-card]").forEach(box=>{
+    box.addEventListener("click", ev=>ev.stopPropagation());
+    box.addEventListener("change", ()=>{
+      if(box.checked) selectedCards.add(box.dataset.selectCard);
+      else selectedCards.delete(box.dataset.selectCard);
+      const el = box.closest("[data-card]");
+      if(el) el.classList.toggle("selected", box.checked);
+      updateSelectBar();
+    });
+  });
   area.querySelectorAll("[data-move]").forEach(btn=>{
     btn.onclick = ev=>{ ev.stopPropagation(); moveCard(btn.dataset.id, btn.dataset.move); };
   });
@@ -1456,6 +1635,7 @@ function bindMainEvents(){
     el.onclick = ev=>{
       if(el.dataset.swiped) return;
       if(ev.target.closest("[data-move]")) return;
+      if(ev.target.closest(".selectCheck")) return;
       const img = ev.target.closest(".photos img");
       if(img){
         const srcs = [...el.querySelectorAll(".photos img")].map(x=>x.src);
@@ -1465,7 +1645,10 @@ function bindMainEvents(){
       const card = state.cards.find(c=>c.id===el.dataset.card);
       if(card) openCardModal(card);
     };
-    el.ondragstart = ev=>{ ev.dataTransfer.setData("text/plain", el.dataset.card); };
+    el.ondragstart = ev=>{
+      if(ev.target.closest(".selectCheck")){ ev.preventDefault(); return; }
+      ev.dataTransfer.setData("text/plain", el.dataset.card);
+    };
     attachCardSwipe(el);
   });
   area.querySelectorAll(".column").forEach(col=>{
@@ -2494,6 +2677,22 @@ function bindStaticEvents(){
       render(); }, 180);
   });
   $("addBtn").onclick = ()=>openCardModal(null, state.tab==="rules" ? "ルール" : null);
+  $("selectAllBtn").onclick = ()=>{
+    document.querySelectorAll("#mainArea [data-card]").forEach(el=>selectedCards.add(el.dataset.card));
+    render();
+  };
+  $("clearSelectBtn").onclick = ()=>{ selectedCards.clear(); render(); };
+  $("printSelectBtn").onclick = openPrintPreview;
+  $("printCloseBtn").onclick = closePrintPreview;
+  $("printDoBtn").onclick = ()=>{
+    const list = selectedCardList();
+    if(!list.length){ toast("印刷するカードにチェックしてください"); closePrintPreview(); return; }
+    $("printArea").innerHTML = printSheetHTML(list);
+    window.print();
+  };
+  $("printModalBack").addEventListener("click", e=>{
+    if(e.target===$("printModalBack")) closePrintPreview();
+  });
   renderTemplateChips();
   $("templateChips").addEventListener("click", e=>{
     if(e.target.closest("#templateEditBtn")) return; // 編集ボタンはonclick側
