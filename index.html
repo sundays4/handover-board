@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>シフト引き継ぎボード｜ホテルサンデイズ奄美</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#eaf4fb">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --navy:#163a63; --blue:#2f7fb8; --sky:#7ec4eb; --bg:#eaf4fb;
+  --card:#ffffff; --ink:#1c2b3a; --muted:#6b7d8f; --line:#d7e6f2;
+  --red:#d64545; --radius:16px;
+  --shadow:0 2px 10px rgba(22,58,99,.08),0 1px 3px rgba(22,58,99,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;
+  color:var(--ink); min-height:100dvh; font-size:15px; line-height:1.5;
+  background:linear-gradient(120deg,#eaf4fb,#dceefb 30%,#f4fafe 55%,#d3e9f8 80%,#eaf4fb);
+  background-size:300% 300%; animation:bgmove 60s ease-in-out infinite alternate;
+}
+@keyframes bgmove{from{background-position:0% 40%}to{background-position:100% 60%}}
+@media (prefers-reduced-motion:reduce){body{animation:none}*{transition:none!important}}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font:inherit;color:var(--ink)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#loginView{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+.loginCard{background:rgba(255,255,255,.88);backdrop-filter:blur(14px);border:1px solid var(--line);
+  border-radius:24px;box-shadow:var(--shadow);padding:34px 30px;width:min(400px,100%);text-align:center}
+.loginCard h1{font-size:22px;margin:0 0 4px;color:var(--navy);letter-spacing:.04em}
+.loginCard .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+.loginCard label{display:block;text-align:left;font-size:13px;color:var(--muted);margin:12px 0 4px}
+.loginCard input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+.loginBtn{width:100%;margin-top:20px;padding:13px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700;font-size:16px}
+.loginBtn:disabled{opacity:.55}
+#loginError{color:var(--red);font-size:13px;min-height:20px;margin-top:10px}
+.demoNote{margin-top:14px;font-size:12px;color:var(--muted)}
+#appView{display:none;max-width:1280px;margin:0 auto;padding:10px 14px 90px}
+header{display:flex;align-items:center;gap:10px;padding:8px 2px 4px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;color:var(--navy);letter-spacing:.03em;white-space:nowrap}
+header .spacer{flex:1}
+.iconBtn{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.85);border:1px solid var(--line);
+  display:inline-flex;align-items:center;justify-content:center;font-size:17px;box-shadow:var(--shadow)}
+.iconBtn.on{background:var(--navy);color:#fff}
+.textBtn{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid var(--line);
+  font-size:13px;color:var(--navy);box-shadow:var(--shadow)}
+#searchBox{flex:1;min-width:140px;max-width:340px;padding:9px 14px;border:1px solid var(--line);
+  border-radius:999px;background:rgba(255,255,255,.92);font-size:15px}
+nav.tabs{display:flex;gap:6px;margin:8px 0;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.7);
+  border:1px solid var(--line);font-weight:600;color:var(--muted);white-space:nowrap}
+.tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.badge{position:absolute;top:-5px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
+  background:var(--red);color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center}
+.badge.show{display:inline-flex}
+#destChips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+#destChips::-webkit-scrollbar{display:none}
+.chip{padding:5px 13px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid var(--line);
+  font-size:13px;color:var(--navy);white-space:nowrap}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+#colSwitch{display:none;gap:6px;margin-bottom:8px}
+#colSwitch button{flex:1;padding:9px 4px;border-radius:12px;background:rgba(255,255,255,.75);
+  border:1px solid var(--line);font-weight:700;color:var(--muted);font-size:14px}
+#colSwitch button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.column{background:rgba(255,255,255,.55);backdrop-filter:blur(10px);border:1px solid var(--line);
+  border-radius:var(--radius);padding:10px;min-height:180px}
+.column.dragover{background:rgba(126,196,235,.35)}
+.column h2{font-size:14px;margin:2px 4px 10px;color:var(--navy);display:flex;align-items:center;gap:7px}
+.column h2 .cnt{background:var(--sky);color:var(--navy);border-radius:999px;padding:0 8px;font-size:12px;font-weight:700}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  padding:11px 12px;margin-bottom:9px;cursor:pointer}
+.card.urgent{border-left:4px solid var(--red)}
+.card .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:5px}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e3f0fa;color:var(--navy)}
+.tag.dest{background:var(--navy);color:#fff}
+.tag.urgentTag{background:var(--red);color:#fff}
+.tag.deadline{background:#fdf3e0;color:#9a6a1d}
+.tag.deadline.over{background:var(--red);color:#fff}
+.tag.recurring{background:#e6f4ea;color:#2c6e3f}
+.card .content{font-size:15px;white-space:pre-wrap;word-break:break-word}
+.card .who{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+.card .photos{display:flex;gap:6px;margin-top:8px}
+.card .photos img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.moveRow button{flex:1;min-width:70px;padding:7px 4px;border-radius:9px;background:#eef6fc;
+  border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--navy)}
+.moveRow button.doneBtn{background:var(--navy);color:#fff;border-color:var(--navy)}
+.panel{background:rgba(255,255,255,.6);backdrop-filter:blur(10px);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px}
+.panel h2{font-size:16px;color:var(--navy);margin:4px 0 12px}
+.panel h3{font-size:14px;color:var(--navy);margin:18px 0 8px}
+.listGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.ruleCatHead{display:flex;align-items:center;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
+.ruleCatHead:first-child{margin-top:2px}
+.ruleCatHead .name{font-weight:700;color:var(--navy);font-size:15px}
+.miniBtn{padding:4px 10px;border-radius:999px;background:#eef6fc;border:1px solid var(--line);
+  font-size:12px;color:var(--navy);font-weight:600}
+.miniBtn.danger{color:var(--red)}
+.inlineForm{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.inlineForm input{flex:1;min-width:160px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;font-size:15px}
+.primaryBtn{padding:10px 18px;border-radius:11px;background:var(--navy);color:#fff;font-weight:700}
+.primaryBtn:disabled{opacity:.55}
+.recRow,.histRow{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.recRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.recRow .grow{flex:1;min-width:180px}
+.recRow .when{font-weight:700;color:var(--blue);font-size:13px}
+.histRow{font-size:13.5px}
+.histRow time{color:var(--muted);font-size:12px;display:block}
+.destRow{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
+  border-radius:12px;padding:9px 12px;margin-bottom:7px}
+.destRow .grow{flex:1;font-weight:600}
+.fixedNote{font-size:12px;color:var(--muted)}
+#addBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;
+  width:60px;height:60px;border-radius:50%;background:var(--navy);color:#fff;font-size:30px;line-height:1;
+  box-shadow:0 6px 20px rgba(22,58,99,.35);display:none;align-items:center;justify-content:center}
+.modalBack{position:fixed;inset:0;background:rgba(22,58,99,.38);backdrop-filter:blur(3px);
+  display:none;align-items:flex-end;justify-content:center;z-index:60}
+.modalBack.show{display:flex}
+.modal{background:#fff;width:min(560px,100%);max-height:92dvh;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px}
+@media(min-width:640px){.modalBack{align-items:center;padding:18px}.modal{border-radius:22px}}
+.modal h2{margin:0 0 14px;font-size:17px;color:var(--navy)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
+  border-radius:11px;background:#fbfdff;font-size:16px}
+.field textarea{min-height:88px;resize:vertical}
+.twoCol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px;border-radius:11px;border:1px solid var(--line);background:#fbfdff;font-weight:700;color:var(--muted)}
+.seg button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.seg button.active.urgentSeg{background:var(--red);border-color:var(--red)}
+.photoEdit{display:flex;gap:8px;flex-wrap:wrap}
+.photoEdit .ph{position:relative}
+.photoEdit img{width:78px;height:78px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.photoEdit .delPh{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;
+  background:var(--red);color:#fff;font-size:14px;line-height:1}
+.addPhotoBtn{width:78px;height:78px;border-radius:12px;border:1.5px dashed var(--sky);background:#f2f9fe;
+  color:var(--blue);font-size:12px;font-weight:700}
+.modalBtns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.modalBtns .primaryBtn{flex:1;padding:13px}
+.cancelBtn{padding:13px 18px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:700;color:var(--muted)}
+.deleteBtn{padding:13px 16px;border-radius:11px;border:1px solid #f3caca;background:#fdf1f1;font-weight:700;color:var(--red)}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);
+  background:var(--navy);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
+  opacity:0;pointer-events:none;transition:all .25s;z-index:90;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#photoViewer{position:fixed;inset:0;background:rgba(10,25,45,.92);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+#photoViewer.show{display:flex}
+#photoViewer img{max-width:100%;max-height:100%;border-radius:12px}
+.versionNote{text-align:center;color:var(--muted);font-size:11.5px;margin-top:18px}
+@media(max-width:760px){
+  .board{grid-template-columns:1fr}
+  .column{display:none}
+  .column.showCol{display:block}
+  #colSwitch{display:flex}
+  header h1{font-size:17px}
+  #searchBox{order:5;flex-basis:100%;max-width:none}
+}
+</style>
+</head>
+<body>
+
+<div id="loginView">
+  <div class="loginCard">
+    <h1>シフト引き継ぎボード</h1>
+    <div class="sub">ホテルサンデイズ奄美</div>
+    <label for="loginEmail">メールアドレス</label>
+    <input id="loginEmail" type="email" autocomplete="username" value="amami@hotelsundays.com">
+    <label for="loginPassword">パスワード</label>
+    <input id="loginPassword" type="password" autocomplete="current-password">
+    <button class="loginBtn" id="loginBtn">ログイン</button>
+    <div id="loginError"></div>
+    <div class="demoNote" id="demoNote" style="display:none">デモモード（この端末の中だけで保存されます）</div>
+  </div>
+</div>
+
+<div id="appView">
+  <header>
+    <h1>シフト引き継ぎボード</h1>
+    <input id="searchBox" type="search" placeholder="検索（カード・完了・ルール）">
+    <div class="spacer"></div>
+    <button class="iconBtn" id="bgmBtn" title="落ち着いたBGM" aria-label="BGM">♪</button>
+    <button class="iconBtn" id="reloadBtn" title="再読み込み" aria-label="再読み込み">⟳</button>
+    <button class="textBtn" id="logoutBtn">ログアウト</button>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="board">ボード</button>
+    <button class="tab" data-tab="done">完了</button>
+    <button class="tab" data-tab="rules">ルール</button>
+    <button class="tab" data-tab="recurring">月間表</button>
+    <button class="tab" data-tab="history">変更履歴<span class="badge" id="historyBadge"></span></button>
+  </nav>
+
+  <div id="destChips"></div>
+  <main id="mainArea"></main>
+  <div class="versionNote">シフト引き継ぎボード v1.0（2026-12-26）<span id="demoTag"></span></div>
+</div>
+
+<button id="addBtn" aria-label="引き継ぎを追加">＋</button>
+
+<div class="modalBack" id="cardModalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2 id="cardModalTitle">引き継ぎを追加</h2>
+    <div class="field"><label>内容 *</label><textarea id="fContent" placeholder="引き継ぎ内容"></textarea></div>
+    <div class="twoCol">
+      <div class="field"><label>宛先</label><select id="fDestination"></select></div>
+      <div class="field"><label>区分</label><input id="fCategory" list="categoryList" placeholder="例：予約・設備・清掃">
+        <datalist id="categoryList"></datalist></div>
+    </div>
+    <div class="field" id="ruleCatField" style="display:none"><label>ルールの項目</label><select id="fRuleCategory"></select></div>
+    <div class="twoCol">
+      <div class="field"><label>記入者</label><input id="fAuthor" placeholder="名前"></div>
+      <div class="field"><label>担当者</label><input id="fAssignee" placeholder="名前（任意）"></div>
+    </div>
+    <div class="twoCol">
+      <div class="field"><label>期限</label><input id="fDeadline" type="date"></div>
+      <div class="field"><label>優先度</label>
+        <div class="seg" id="fPrioritySeg">
+          <button type="button" data-p="normal" class="active">通常</button>
+          <button type="button" data-p="urgent" class="urgentSeg">緊急</button>
+        </div>
+      </div>
+    </div>
+    <div class="field"><label>写真（最大3枚）</label>
+      <div class="photoEdit" id="photoEdit"></div>
+      <input type="file" id="photoInput" accept="image/*" multiple style="display:none">
+    </div>
+    <div class="modalBtns">
+      <button class="deleteBtn" id="cardDeleteBtn" style="display:none">削除</button>
+      <button class="cancelBtn" id="cardCancelBtn">キャンセル</button>
+      <button class="primaryBtn" id="cardSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalBack" id="recModalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2 id="recModalTitle">定例を追加</h2>
+    <div class="field"><label>内容 *</label><input id="rContent" placeholder="例：塩素補充"></div>
+    <div class="twoCol">
+      <div class="field"><label>区分</label><input id="rCategory" placeholder="例：設備・清掃"></div>
+      <div class="field"><label>担当者</label><input id="rAssignee" placeholder="名前（任意）"></div>
+    </div>
+    <div class="field"><label>繰り返し</label>
+      <div class="seg" id="rRecurrenceSeg">
+        <button type="button" data-r="daily">毎日</button>
+        <button type="button" data-r="weekly" class="active">毎週</button>
+        <button type="button" data-r="monthly">毎月</button>
+      </div>
+    </div>
+    <div class="field" id="rWeekdayField"><label>曜日</label>
+      <select id="rWeekday">
+        <option value="0">日曜日</option><option value="1">月曜日</option><option value="2">火曜日</option>
+        <option value="3">水曜日</option><option value="4">木曜日</option><option value="5">金曜日</option>
+        <option value="6">土曜日</option>
+      </select>
+    </div>
+    <div class="field" id="rDayField" style="display:none"><label>日（1〜31）</label>
+      <input id="rDayOfMonth" type="number" min="1" max="31" value="1">
+    </div>
+    <div class="field"><label>優先度</label>
+      <div class="seg" id="rPrioritySeg">
+        <button type="button" data-p="normal" class="active">通常</button>
+        <button type="button" data-p="urgent" class="urgentSeg">緊急</button>
+      </div>
+    </div>
+    <div class="modalBtns">
+      <button class="deleteBtn" id="recDeleteBtn" style="display:none">削除</button>
+      <button class="cancelBtn" id="recCancelBtn">キャンセル</button>
+      <button class="primaryBtn" id="recSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="photoViewer"><img id="photoViewerImg" alt="写真"></div>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ============================================================
+   シフト引き継ぎボード（GitHub Pages + Supabase）
+   - 画面はこの index.html だけ。データは Supabase の handover_* テーブル。
+   - CONFIG が空ならデモモード（localStorage）で動きます。
+   - publishable key は公開用クライアント設定です（秘密情報ではありません）。
+     データ保護は RLS（ログイン済みのみ）で行います。
+   ============================================================ */
+const CONFIG = {
+  SUPABASE_URL: "https://yhzxzxsfftbonfdqiask.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_tkj52VGBPfUToLhzYdPcRQ_w0TnjfM6"
+};
+const demoMode = !(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_PUBLISHABLE_KEY);
+let sb = null;
+
+const STATUS = { new:"追加分", todo:"未対応", doing:"対応中", done:"完了", rule:"ルール" };
+const WEEKDAYS = ["日","月","火","水","木","金","土"];
+const DEFAULT_DESTINATIONS = ["早番","中番","遅番","日勤","夜勤","レストラン","ルール","全員"];
+
+let state = {
+  tab: "board",
+  destFilter: "すべて",
+  phoneCol: "new",
+  search: "",
+  cards: [], destinations: [], ruleCategories: [], recurring: [], history: []
+};
+let editingCard = null;      // 編集中カード（新規は null）
+let editingPhotos = [];      // 編集中の写真 data URL 配列
+let editingRec = null;
+
+/* ---------- 小道具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+    const r = Math.random()*16|0; return (c==="x"?r:(r&0x3|0x8)).toString(16);
+  }));
+function todayJST(){
+  // 端末のタイムゾーンに依らず日本時間の今日を返す
+  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  return parts; // YYYY-MM-DD
+}
+function weekdayOf(dateStr){ return new Date(dateStr+"T00:00:00+09:00").getDay(); }
+function fmtDateTime(iso){
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(d);
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+/* ============================================================
+   データ層（Supabase / デモ localStorage 共通インターフェース）
+   ============================================================ */
+const DEMO_KEY = "handover-board-demo-v1";
+function demoSeed(){
+  const now = new Date().toISOString();
+  return {
+    destinations: DEFAULT_DESTINATIONS.map((name,i)=>({id:uid(),name,sort_order:i+1,is_fixed:name==="ルール",created_at:now})),
+    ruleCategories: [],
+    recurring: [
+      {id:uid(),category:"設備",content:"塩素補充",priority:"normal",author:"定例",assignee:"",recurrence:"weekly",weekday:3,day_of_month:null,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now},
+      {id:uid(),category:"設備",content:"塩素補充",priority:"normal",author:"定例",assignee:"",recurrence:"weekly",weekday:0,day_of_month:null,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now},
+      {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:1,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now},
+      {id:uid(),category:"清掃",content:"神棚の清掃",priority:"normal",author:"定例",assignee:"",recurrence:"monthly",weekday:null,day_of_month:15,active:true,last_generated_on:null,version:1,created_at:now,updated_at:now}
+    ],
+    cards: [], history: []
+  };
+}
+function demoLoad(){
+  try{
+    const raw = localStorage.getItem(DEMO_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  const seed = demoSeed();
+  localStorage.setItem(DEMO_KEY, JSON.stringify(seed));
+  return seed;
+}
+function demoSave(db){ localStorage.setItem(DEMO_KEY, JSON.stringify(db)); }
+let demoDB = null;
+
+const TABLES = {
+  cards:"handover_cards", destinations:"handover_destinations",
+  ruleCategories:"handover_rule_categories", recurring:"handover_recurring",
+  history:"handover_history"
+};
+
+async function dbLoadAll(){
+  if(demoMode){
+    demoDB = demoLoad();
+    state.cards = demoDB.cards; state.destinations = demoDB.destinations;
+    state.ruleCategories = demoDB.ruleCategories; state.recurring = demoDB.recurring;
+    state.history = demoDB.history;
+    return;
+  }
+  const [cards,dests,cats,recs,hist] = await Promise.all([
+    sb.from(TABLES.cards).select("*").order("created_at",{ascending:false}),
+    sb.from(TABLES.destinations).select("*").order("sort_order",{ascending:true}),
+    sb.from(TABLES.ruleCategories).select("*").order("created_at",{ascending:true}),
+    sb.from(TABLES.recurring).select("*").order("created_at",{ascending:true}),
+    sb.from(TABLES.history).select("*").order("created_at",{ascending:false}).limit(300)
+  ]);
+  for(const r of [cards,dests,cats,recs,hist]) if(r.error) throw r.error;
+  state.cards = cards.data; state.destinations = dests.data;
+  state.ruleCategories = cats.data; state.recurring = recs.data; state.history = hist.data;
+}
+
+async function dbInsert(kind, row){
+  if(demoMode){
+    demoDB[kind].unshift(row); demoSave(demoDB); return row;
+  }
+  const {data,error} = await sb.from(TABLES[kind]).insert(row).select().single();
+  if(error) throw error;
+  return data;
+}
+/* version チェック付き更新。競合したら {conflict:true} を返す */
+async function dbUpdate(kind, id, patch, expectedVersion){
+  const full = {...patch, updated_at:new Date().toISOString()};
+  if(expectedVersion != null) full.version = expectedVersion + 1;
+  if(demoMode){
+    const arr = demoDB[kind]; const i = arr.findIndex(x=>x.id===id);
+    if(i<0) return {conflict:true};
+    if(expectedVersion != null && arr[i].version !== expectedVersion) return {conflict:true};
+    arr[i] = {...arr[i], ...full}; demoSave(demoDB);
+    return {row:arr[i]};
+  }
+  let q = sb.from(TABLES[kind]).update(full).eq("id",id);
+  if(expectedVersion != null) q = q.eq("version",expectedVersion);
+  const {data,error} = await q.select();
+  if(error) throw error;
+  if(!data || data.length===0) return {conflict:true};
+  return {row:data[0]};
+}
+async function dbDelete(kind, id){
+  if(demoMode){
+    demoDB[kind] = demoDB[kind].filter(x=>x.id!==id); demoSave(demoDB); return;
+  }
+  const {error} = await sb.from(TABLES[kind]).delete().eq("id",id);
+  if(error) throw error;
+}
+async function addHistory(action, summary, cardId){
+  const row = {id:uid(), created_at:new Date().toISOString(), action, summary, card_id:cardId||null};
+  try{
+    const saved = await dbInsert("history", row);
+    state.history.unshift(saved);
+  }catch(e){ /* 履歴の失敗で本処理は止めない */ }
+}
+function replaceInState(kind, row){
+  const arr = state[kind]; const i = arr.findIndex(x=>x.id===row.id);
+  if(i>=0) arr[i]=row; else arr.unshift(row);
+}
+async function reloadAll(silent){
+  try{
+    await dbLoadAll();
+    await generateRecurringCards();
+    render();
+    if(!silent) toast("再読み込みしました");
+  }catch(e){
+    console.error(e);
+    toast("読み込みに失敗しました：" + (e.message||e));
+  }
+}
+
+/* ---------- 定例カードの当日生成 ---------- */
+function recurringMatchesToday(rec, today){
+  if(!rec.active) return false;
+  if(rec.recurrence==="daily") return true;
+  if(rec.recurrence==="weekly") return rec.weekday === weekdayOf(today);
+  if(rec.recurrence==="monthly") return rec.day_of_month === Number(today.slice(8,10));
+  return false;
+}
+async function generateRecurringCards(){
+  const today = todayJST();
+  let changed = false;
+  for(const rec of state.recurring){
+    if(!recurringMatchesToday(rec, today)) continue;
+    if(rec.last_generated_on === today) continue;
+    const exists = state.cards.some(c=>c.recurring_id===rec.id && c.generated_on===today);
+    if(!exists){
+      const card = {
+        id:uid(), category:rec.category||"", destination:"全員", content:rec.content,
+        priority:rec.priority||"normal", author:rec.author||"定例", assignee:rec.assignee||"",
+        deadline:today, status:"new", photos:[], rule_category_id:null,
+        recurring_id:rec.id, generated_on:today, version:1,
+        created_at:new Date().toISOString(), updated_at:new Date().toISOString()
+      };
+      try{
+        const saved = await dbInsert("cards", card);
+        state.cards.unshift(saved);
+        await addHistory("定例", `定例「${rec.content}」がボードに出ました`, saved.id);
+        changed = true;
+      }catch(e){
+        // unique 制約で弾かれた＝他の端末が先に作った。そのまま続行
+        if(!String(e.message||"").includes("duplicate")) console.error(e);
+      }
+    }
+    try{
+      const r = await dbUpdate("recurring", rec.id, {last_generated_on:today}, rec.version);
+      if(r.row) replaceInState("recurring", r.row);
+    }catch(e){ console.error(e); }
+  }
+  return changed;
+}
+
+/* ============================================================
+   描画
+   ============================================================ */
+function destNames(){ return state.destinations.map(d=>d.name); }
+function visibleCards(list){
+  return list.filter(c=> state.destFilter==="すべて" || c.destination===state.destFilter);
+}
+function deadlineTag(c){
+  if(!c.deadline) return "";
+  const today = todayJST();
+  const over = c.deadline < today && c.status!=="done" && c.status!=="rule";
+  const label = c.deadline.slice(5).replace("-","/") + (over ? " 期限切れ" : " まで");
+  return `<span class="tag deadline${over?" over":""}">${esc(label)}</span>`;
+}
+function cardHTML(c, opts={}){
+  const photos = (c.photos||[]).map(p=>`<img src="${p}" alt="写真" data-photo="${esc(p.slice(0,40))}">`).join("");
+  const who = [
+    c.author ? `記入：${esc(c.author)}` : "",
+    c.assignee ? `担当：${esc(c.assignee)}` : "",
+    fmtDateTime(c.created_at)
+  ].filter(Boolean).join("　");
+  let move = "";
+  if(!opts.noMove && c.status!=="rule"){
+    const btns = [];
+    for(const s of ["new","todo","doing"]){
+      if(s!==c.status) btns.push(`<button data-move="${s}" data-id="${c.id}">${STATUS[s]}へ</button>`);
+    }
+    if(c.status!=="done") btns.push(`<button class="doneBtn" data-move="done" data-id="${c.id}">完了にする</button>`);
+    else btns.push(`<button data-move="todo" data-id="${c.id}">未対応に戻す</button>`);
+    move = `<div class="moveRow">${btns.join("")}</div>`;
+  }
+  return `<article class="card${c.priority==="urgent"?" urgent":""}" data-card="${c.id}" draggable="${c.status!=="rule" && c.status!=="done"}">
+    <div class="meta">
+      <span class="tag dest">${esc(c.destination)}</span>
+      ${c.category?`<span class="tag">${esc(c.category)}</span>`:""}
+      ${c.priority==="urgent"?`<span class="tag urgentTag">緊急</span>`:""}
+      ${c.recurring_id?`<span class="tag recurring">定例</span>`:""}
+      ${deadlineTag(c)}
+    </div>
+    <div class="content">${esc(c.content)}</div>
+    ${photos?`<div class="photos">${photos}</div>`:""}
+    <div class="who"><span>${who}</span></div>
+    ${move}
+  </article>`;
+}
+function renderDestChips(){
+  const names = ["すべて", ...destNames()];
+  $("destChips").innerHTML = names.map(n=>
+    `<button class="chip${state.destFilter===n?" active":""}" data-dest="${esc(n)}">${esc(n)}</button>`).join("");
+  $("destChips").style.display = (state.tab==="board"||state.tab==="done") && !state.search ? "flex" : "none";
+}
+function renderBoard(){
+  const cols = ["new","todo","doing"];
+  const counts = {};
+  for(const s of cols) counts[s] = visibleCards(state.cards.filter(c=>c.status===s)).length;
+  const switcher = `<div id="colSwitch">${cols.map(s=>
+    `<button data-col="${s}" class="${state.phoneCol===s?"active":""}">${STATUS[s]}（${counts[s]}）</button>`).join("")}</div>`;
+  const board = `<div class="board">${cols.map(s=>{
+    const list = visibleCards(state.cards.filter(c=>c.status===s));
+    return `<section class="column${state.phoneCol===s?" showCol":""}" data-col="${s}">
+      <h2>${STATUS[s]}<span class="cnt">${list.length}</span></h2>
+      ${list.length ? list.map(c=>cardHTML(c)).join("") : `<div class="empty">まだありません</div>`}
+    </section>`;
+  }).join("")}</div>`;
+  return switcher + board;
+}
+function renderDone(){
+  const list = visibleCards(state.cards.filter(c=>c.status==="done"));
+  return `<div class="panel"><h2>完了（${list.length}件）</h2>
+    ${list.length ? `<div class="listGrid">${list.map(c=>cardHTML(c)).join("")}</div>`
+                   : `<div class="empty">完了した引き継ぎはまだありません</div>`}
+  </div>`;
+}
+function renderRules(){
+  const rules = state.cards.filter(c=>c.status==="rule");
+  let html = `<div class="panel"><h2>ルール一覧（${rules.length}件）</h2>
+    <div class="fixedNote">宛先「ルール」で投稿すると、ここに蓄積されます。右下の＋からも追加できます。</div>`;
+  const groups = [...state.ruleCategories.map(cat=>({cat, items:rules.filter(r=>r.rule_category_id===cat.id)})),
+                  {cat:null, items:rules.filter(r=>!r.rule_category_id)}];
+  for(const g of groups){
+    if(!g.cat && g.items.length===0 && state.ruleCategories.length>0) continue;
+    const head = g.cat
+      ? `<span class="name">${esc(g.cat.name)}</span>
+         <button class="miniBtn" data-rename-cat="${g.cat.id}">名前変更</button>
+         <button class="miniBtn danger" data-delete-cat="${g.cat.id}">項目を削除</button>`
+      : `<span class="name">未分類</span>`;
+    html += `<div class="ruleCatHead">${head}</div>`;
+    html += g.items.length
+      ? `<div class="listGrid">${g.items.map(c=>cardHTML(c,{noMove:true})).join("")}</div>`
+      : `<div class="empty">この項目のルールはまだありません</div>`;
+  }
+  html += `<h3>ルールの項目を追加</h3>
+    <div class="inlineForm">
+      <input id="newCatName" placeholder="項目名（例：接客・設備・予約）">
+      <button class="primaryBtn" id="addCatBtn">追加</button>
+    </div></div>`;
+  return html;
+}
+function recurringWhen(rec){
+  if(rec.recurrence==="daily") return "毎日";
+  if(rec.recurrence==="weekly") return `毎週${WEEKDAYS[rec.weekday]}曜日`;
+  return `毎月${rec.day_of_month}日`;
+}
+function renderRecurring(){
+  const recs = state.recurring;
+  let html = `<div class="panel"><h2>月間表（定例 ${recs.length}件）</h2>
+    <div class="fixedNote">当日に、宛先「全員」の引き継ぎとしてボードの「追加分」へ自動で出ます（誰かがその日にアプリを開いたとき）。</div>
+    <div style="height:10px"></div>`;
+  html += recs.length ? recs.map(r=>`<div class="recRow">
+      <div class="grow">
+        <span class="when">${esc(recurringWhen(r))}</span>
+        ${r.category?`<span class="tag">${esc(r.category)}</span>`:""}
+        ${r.priority==="urgent"?`<span class="tag urgentTag">緊急</span>`:""}
+        <div>${esc(r.content)}${r.assignee?` <span class="fixedNote">担当：${esc(r.assignee)}</span>`:""}</div>
+      </div>
+      <button class="miniBtn" data-toggle-rec="${r.id}">${r.active?"有効":"停止中"}</button>
+      <button class="miniBtn" data-edit-rec="${r.id}">編集</button>
+    </div>`).join("")
+    : `<div class="empty">定例はまだありません</div>`;
+  html += `<div class="inlineForm"><button class="primaryBtn" id="addRecBtn">＋ 定例を追加</button></div>`;
+
+  html += `<h3>宛先の管理</h3>`;
+  html += state.destinations.map(d=>`<div class="destRow">
+      <span class="grow">${esc(d.name)}</span>
+      ${d.is_fixed ? `<span class="fixedNote">固定（削除できません）</span>`
+                   : `<button class="miniBtn danger" data-delete-dest="${d.id}">削除</button>`}
+    </div>`).join("");
+  html += `<div class="inlineForm">
+      <input id="newDestName" placeholder="新しい宛先（例：清掃・経理）">
+      <button class="primaryBtn" id="addDestBtn">追加</button>
+    </div>
+    <div class="fixedNote" style="margin-top:6px">宛先を削除しても、既にあるカードの宛先表示は残ります。</div>
+  </div>`;
+  return html;
+}
+function renderHistory(){
+  const list = state.history;
+  return `<div class="panel"><h2>変更履歴</h2>
+    ${list.length ? list.map(h=>`<div class="histRow"><time>${fmtDateTime(h.created_at)}</time>${esc(h.summary)}</div>`).join("")
+                   : `<div class="empty">履歴はまだありません</div>`}
+  </div>`;
+}
+function renderSearch(){
+  const q = state.search.toLowerCase();
+  const hit = c => [c.content,c.category,c.destination,c.author,c.assignee].join(" ").toLowerCase().includes(q);
+  const board = state.cards.filter(c=>["new","todo","doing"].includes(c.status) && hit(c));
+  const done  = state.cards.filter(c=>c.status==="done" && hit(c));
+  const rules = state.cards.filter(c=>c.status==="rule" && hit(c));
+  const section = (title,list,noMove)=> list.length
+    ? `<h3>${title}（${list.length}件）</h3><div class="listGrid">${list.map(c=>cardHTML(c,{noMove})).join("")}</div>` : "";
+  const body = section("ボード",board,false) + section("完了",done,false) + section("ルール",rules,true);
+  return `<div class="panel"><h2>「${esc(state.search)}」の検索結果</h2>
+    ${body || `<div class="empty">見つかりませんでした</div>`}</div>`;
+}
+function updateHistoryBadge(){
+  const seen = localStorage.getItem("handover-history-seen") || "";
+  const unread = state.history.filter(h=>h.created_at > seen).length;
+  const b = $("historyBadge");
+  b.textContent = unread > 99 ? "99+" : String(unread);
+  b.classList.toggle("show", unread>0 && state.tab!=="history");
+}
+function render(){
+  document.querySelectorAll("#tabs .tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===state.tab));
+  renderDestChips();
+  const area = $("mainArea");
+  if(state.search) area.innerHTML = renderSearch();
+  else if(state.tab==="board") area.innerHTML = renderBoard();
+  else if(state.tab==="done") area.innerHTML = renderDone();
+  else if(state.tab==="rules") area.innerHTML = renderRules();
+  else if(state.tab==="recurring") area.innerHTML = renderRecurring();
+  else if(state.tab==="history"){
+    area.innerHTML = renderHistory();
+    if(state.history.length) localStorage.setItem("handover-history-seen", state.history[0].created_at);
+  }
+  updateHistoryBadge();
+  bindMainEvents();
+}
+
+/* ============================================================
+   操作
+   ============================================================ */
+async function moveCard(id, toStatus){
+  const card = state.cards.find(c=>c.id===id);
+  if(!card || card.status===toStatus) return;
+  const from = STATUS[card.status];
+  try{
+    const r = await dbUpdate("cards", id, {status:toStatus}, card.version);
+    if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); await reloadAll(true); return; }
+    replaceInState("cards", r.row);
+    await addHistory("移動", `「${card.content.slice(0,30)}」を${from}→${STATUS[toStatus]}へ（${card.author||"記入者不明"}）`, id);
+    render();
+    toast(toStatus==="done" ? "完了にしました" : `${STATUS[toStatus]}へ移しました`);
+  }catch(e){ console.error(e); toast("移動に失敗しました：" + (e.message||e)); }
+}
+
+function bindMainEvents(){
+  const area = $("mainArea");
+  area.querySelectorAll("[data-col]").forEach(btn=>{
+    if(btn.tagName==="BUTTON") btn.onclick = ()=>{ state.phoneCol = btn.dataset.col; render(); };
+  });
+  area.querySelectorAll("[data-move]").forEach(btn=>{
+    btn.onclick = ev=>{ ev.stopPropagation(); moveCard(btn.dataset.id, btn.dataset.move); };
+  });
+  area.querySelectorAll("[data-card]").forEach(el=>{
+    el.onclick = ev=>{
+      if(ev.target.closest("[data-move]")) return;
+      const img = ev.target.closest(".photos img");
+      if(img){ $("photoViewerImg").src = img.src; $("photoViewer").classList.add("show"); return; }
+      const card = state.cards.find(c=>c.id===el.dataset.card);
+      if(card) openCardModal(card);
+    };
+    el.ondragstart = ev=>{ ev.dataTransfer.setData("text/plain", el.dataset.card); };
+  });
+  area.querySelectorAll(".column").forEach(col=>{
+    col.ondragover = ev=>{ ev.preventDefault(); col.classList.add("dragover"); };
+    col.ondragleave = ()=>col.classList.remove("dragover");
+    col.ondrop = ev=>{
+      ev.preventDefault(); col.classList.remove("dragover");
+      const id = ev.dataTransfer.getData("text/plain");
+      if(id) moveCard(id, col.dataset.col);
+    };
+  });
+  // ルール項目
+  const addCat = $("addCatBtn");
+  if(addCat) addCat.onclick = async ()=>{
+    const name = $("newCatName").value.trim();
+    if(!name){ toast("項目名を入れてください"); return; }
+    if(state.ruleCategories.some(c=>c.name===name)){ toast("同じ項目が既にあります"); return; }
+    try{
+      const row = await dbInsert("ruleCategories", {id:uid(), name, created_at:new Date().toISOString()});
+      state.ruleCategories.push(row);
+      await addHistory("ルール項目", `ルールの項目「${name}」を追加しました`);
+      render(); toast("項目を追加しました");
+    }catch(e){ toast("追加に失敗しました：" + (e.message||e)); }
+  };
+  area.querySelectorAll("[data-rename-cat]").forEach(btn=>{
+    btn.onclick = async ()=>{
+      const cat = state.ruleCategories.find(c=>c.id===btn.dataset.renameCat);
+      const name = prompt("項目名を変更", cat.name);
+      if(!name || !name.trim() || name.trim()===cat.name) return;
+      try{
+        const r = await dbUpdate("ruleCategories", cat.id, {name:name.trim()});
+        if(r.row) replaceInState("ruleCategories", r.row);
+        await addHistory("ルール項目", `ルールの項目「${cat.name}」→「${name.trim()}」に変更しました`);
+        render();
+      }catch(e){ toast("変更に失敗しました：" + (e.message||e)); }
+    };
+  });
+  area.querySelectorAll("[data-delete-cat]").forEach(btn=>{
+    btn.onclick = async ()=>{
+      const cat = state.ruleCategories.find(c=>c.id===btn.dataset.deleteCat);
+      if(!confirm(`項目「${cat.name}」を削除しますか？\n中のルールは未分類に戻ります。`)) return;
+      try{
+        await dbDelete("ruleCategories", cat.id);
+        state.ruleCategories = state.ruleCategories.filter(c=>c.id!==cat.id);
+        state.cards.forEach(c=>{ if(c.rule_category_id===cat.id) c.rule_category_id=null; });
+        await addHistory("ルール項目", `ルールの項目「${cat.name}」を削除しました`);
+        render(); toast("項目を削除しました");
+      }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
+    };
+  });
+  // 定例
+  const addRec = $("addRecBtn");
+  if(addRec) addRec.onclick = ()=>openRecModal(null);
+  area.querySelectorAll("[data-edit-rec]").forEach(btn=>{
+    btn.onclick = ()=>openRecModal(state.recurring.find(r=>r.id===btn.dataset.editRec));
+  });
+  area.querySelectorAll("[data-toggle-rec]").forEach(btn=>{
+    btn.onclick = async ()=>{
+      const rec = state.recurring.find(r=>r.id===btn.dataset.toggleRec);
+      try{
+        const r = await dbUpdate("recurring", rec.id, {active:!rec.active}, rec.version);
+        if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); await reloadAll(true); return; }
+        replaceInState("recurring", r.row);
+        await addHistory("定例", `定例「${rec.content}」を${rec.active?"停止":"有効"}にしました`);
+        render();
+      }catch(e){ toast("変更に失敗しました：" + (e.message||e)); }
+    };
+  });
+  // 宛先
+  const addDest = $("addDestBtn");
+  if(addDest) addDest.onclick = async ()=>{
+    const name = $("newDestName").value.trim();
+    if(!name){ toast("宛先名を入れてください"); return; }
+    if(destNames().includes(name)){ toast("同じ宛先が既にあります"); return; }
+    try{
+      const maxOrder = Math.max(0, ...state.destinations.map(d=>d.sort_order||0));
+      const row = await dbInsert("destinations",
+        {id:uid(), name, sort_order:maxOrder+1, is_fixed:false, created_at:new Date().toISOString()});
+      state.destinations.push(row);
+      await addHistory("宛先", `宛先「${name}」を追加しました`);
+      render(); toast("宛先を追加しました");
+    }catch(e){ toast("追加に失敗しました：" + (e.message||e)); }
+  };
+  area.querySelectorAll("[data-delete-dest]").forEach(btn=>{
+    btn.onclick = async ()=>{
+      const dest = state.destinations.find(d=>d.id===btn.dataset.deleteDest);
+      if(dest.is_fixed){ toast("「ルール」は削除できません"); return; }
+      if(!confirm(`宛先「${dest.name}」を削除しますか？\n既にあるカードの表示は残ります。`)) return;
+      try{
+        await dbDelete("destinations", dest.id);
+        state.destinations = state.destinations.filter(d=>d.id!==dest.id);
+        if(state.destFilter===dest.name) state.destFilter="すべて";
+        await addHistory("宛先", `宛先「${dest.name}」を削除しました`);
+        render(); toast("宛先を削除しました");
+      }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
+    };
+  });
+}
+
+/* ---------- カードフォーム ---------- */
+function setSeg(segId, attr, value){
+  $(segId).querySelectorAll("button").forEach(b=>b.classList.toggle("active", b.dataset[attr]===value));
+}
+function getSeg(segId, attr){
+  const b = $(segId).querySelector("button.active");
+  return b ? b.dataset[attr] : null;
+}
+function refreshDestSelect(selected){
+  $("fDestination").innerHTML = destNames().map(n=>
+    `<option value="${esc(n)}"${n===selected?" selected":""}>${esc(n)}</option>`).join("");
+  $("fRuleCategory").innerHTML = `<option value="">未分類</option>` + state.ruleCategories.map(c=>
+    `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  const cats = [...new Set(state.cards.map(c=>c.category).filter(Boolean))];
+  $("categoryList").innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join("");
+  toggleRuleCatField();
+}
+function toggleRuleCatField(){
+  $("ruleCatField").style.display = $("fDestination").value==="ルール" ? "block" : "none";
+}
+function renderPhotoEdit(){
+  const box = $("photoEdit");
+  box.innerHTML = editingPhotos.map((p,i)=>
+    `<span class="ph"><img src="${p}" alt="写真"><button type="button" class="delPh" data-del-ph="${i}" aria-label="写真を外す">×</button></span>`).join("")
+    + (editingPhotos.length<3 ? `<button type="button" class="addPhotoBtn" id="addPhotoBtn">＋ 写真<br>（${editingPhotos.length}/3）</button>` : "");
+  box.querySelectorAll("[data-del-ph]").forEach(b=>{
+    b.onclick = ()=>{ editingPhotos.splice(Number(b.dataset.delPh),1); renderPhotoEdit(); };
+  });
+  const add = $("addPhotoBtn");
+  if(add) add.onclick = ()=>$("photoInput").click();
+}
+function openCardModal(card, presetDest){
+  editingCard = card || null;
+  editingPhotos = card ? [...(card.photos||[])] : [];
+  $("cardModalTitle").textContent = card
+    ? (card.status==="rule" ? "ルールを編集" : "引き継ぎを編集")
+    : (presetDest==="ルール" ? "ルールを追加" : "引き継ぎを追加");
+  $("fContent").value = card ? card.content : "";
+  $("fCategory").value = card ? (card.category||"") : "";
+  $("fAuthor").value = card ? (card.author||"") : (localStorage.getItem("handover-author")||"");
+  $("fAssignee").value = card ? (card.assignee||"") : "";
+  $("fDeadline").value = card ? (card.deadline||"") : "";
+  setSeg("fPrioritySeg","p", card ? card.priority : "normal");
+  refreshDestSelect(card ? card.destination : (presetDest || "全員"));
+  if(card && card.rule_category_id) $("fRuleCategory").value = card.rule_category_id;
+  $("cardDeleteBtn").style.display = card ? "block" : "none";
+  renderPhotoEdit();
+  $("cardModalBack").classList.add("show");
+  setTimeout(()=>$("fContent").focus(), 60);
+}
+function closeCardModal(){ $("cardModalBack").classList.remove("show"); editingCard=null; }
+
+async function saveCard(){
+  const content = $("fContent").value.trim();
+  if(!content){ toast("内容を入れてください"); $("fContent").focus(); return; }
+  const destination = $("fDestination").value;
+  const author = $("fAuthor").value.trim();
+  if(author) localStorage.setItem("handover-author", author);
+  const isRule = destination==="ルール";
+  const patch = {
+    content, destination,
+    category: $("fCategory").value.trim(),
+    author, assignee: $("fAssignee").value.trim(),
+    deadline: $("fDeadline").value || null,
+    priority: getSeg("fPrioritySeg","p") || "normal",
+    photos: editingPhotos.slice(0,3),
+    rule_category_id: isRule ? ($("fRuleCategory").value || null) : null
+  };
+  const btn = $("cardSaveBtn"); btn.disabled = true;
+  try{
+    if(editingCard){
+      // 宛先をルール⇄通常へ変えたら status も追随させる
+      if(isRule && editingCard.status!=="rule") patch.status = "rule";
+      if(!isRule && editingCard.status==="rule") patch.status = "new";
+      const photoChanged = JSON.stringify(editingCard.photos||[]) !== JSON.stringify(patch.photos);
+      const r = await dbUpdate("cards", editingCard.id, patch, editingCard.version);
+      if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); closeCardModal(); await reloadAll(true); return; }
+      replaceInState("cards", r.row);
+      await addHistory(photoChanged?"写真":"編集",
+        `${isRule?"ルール":"引き継ぎ"}「${content.slice(0,30)}」を${photoChanged?"写真変更":"編集"}しました（${author||"記入者不明"}）`,
+        editingCard.id);
+      toast("保存しました");
+    }else{
+      const now = new Date().toISOString();
+      const row = await dbInsert("cards", {
+        id:uid(), ...patch, status: isRule ? "rule" : "new",
+        recurring_id:null, generated_on:null, version:1, created_at:now, updated_at:now
+      });
+      state.cards.unshift(row);
+      await addHistory("追加",
+        `${isRule?"ルール":"引き継ぎ"}「${content.slice(0,30)}」を追加しました（宛先：${destination}／${author||"記入者不明"}）`,
+        row.id);
+      toast(isRule ? "ルールに追加しました" : "追加分に入れました");
+      if(isRule) state.tab = "rules"; else if(state.tab!=="board") state.tab = "board";
+    }
+    closeCardModal(); render();
+  }catch(e){ console.error(e); toast("保存に失敗しました：" + (e.message||e)); }
+  finally{ btn.disabled = false; }
+}
+async function deleteCard(){
+  if(!editingCard) return;
+  if(!confirm("このカードを削除しますか？\n削除すると戻せません（履歴には残ります）。")) return;
+  try{
+    await dbDelete("cards", editingCard.id);
+    state.cards = state.cards.filter(c=>c.id!==editingCard.id);
+    await addHistory("削除", `「${editingCard.content.slice(0,30)}」を削除しました`, editingCard.id);
+    closeCardModal(); render(); toast("削除しました");
+  }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
+}
+
+/* 写真の圧縮（最大1280px・JPEG） */
+function compressImage(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{
+      URL.revokeObjectURL(url);
+      const max = 1280;
+      const scale = Math.min(1, max/Math.max(img.width,img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width*scale);
+      canvas.height = Math.round(img.height*scale);
+      canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+      resolve(canvas.toDataURL("image/jpeg",0.82));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+async function onPhotoFiles(files){
+  for(const file of files){
+    if(editingPhotos.length>=3){ toast("写真は最大3枚までです"); break; }
+    try{ editingPhotos.push(await compressImage(file)); }
+    catch(e){ toast("写真を読み込めませんでした"); }
+  }
+  renderPhotoEdit();
+}
+
+/* ---------- 定例フォーム ---------- */
+function toggleRecFields(){
+  const r = getSeg("rRecurrenceSeg","r");
+  $("rWeekdayField").style.display = r==="weekly" ? "block" : "none";
+  $("rDayField").style.display = r==="monthly" ? "block" : "none";
+}
+function openRecModal(rec){
+  editingRec = rec || null;
+  $("recModalTitle").textContent = rec ? "定例を編集" : "定例を追加";
+  $("rContent").value = rec ? rec.content : "";
+  $("rCategory").value = rec ? (rec.category||"") : "";
+  $("rAssignee").value = rec ? (rec.assignee||"") : "";
+  setSeg("rRecurrenceSeg","r", rec ? rec.recurrence : "weekly");
+  $("rWeekday").value = rec && rec.weekday!=null ? String(rec.weekday) : "3";
+  $("rDayOfMonth").value = rec && rec.day_of_month ? rec.day_of_month : 1;
+  setSeg("rPrioritySeg","p", rec ? rec.priority : "normal");
+  $("recDeleteBtn").style.display = rec ? "block" : "none";
+  toggleRecFields();
+  $("recModalBack").classList.add("show");
+}
+function closeRecModal(){ $("recModalBack").classList.remove("show"); editingRec=null; }
+async function saveRec(){
+  const content = $("rContent").value.trim();
+  if(!content){ toast("内容を入れてください"); return; }
+  const recurrence = getSeg("rRecurrenceSeg","r");
+  const patch = {
+    content, category:$("rCategory").value.trim(), assignee:$("rAssignee").value.trim(),
+    recurrence,
+    weekday: recurrence==="weekly" ? Number($("rWeekday").value) : null,
+    day_of_month: recurrence==="monthly" ? Math.min(31,Math.max(1,Number($("rDayOfMonth").value)||1)) : null,
+    priority: getSeg("rPrioritySeg","p") || "normal"
+  };
+  const btn = $("recSaveBtn"); btn.disabled = true;
+  try{
+    if(editingRec){
+      const r = await dbUpdate("recurring", editingRec.id, patch, editingRec.version);
+      if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); closeRecModal(); await reloadAll(true); return; }
+      replaceInState("recurring", r.row);
+      await addHistory("定例", `定例「${content}」を編集しました`);
+    }else{
+      const now = new Date().toISOString();
+      const row = await dbInsert("recurring", {
+        id:uid(), ...patch, author:"定例", active:true, last_generated_on:null,
+        version:1, created_at:now, updated_at:now
+      });
+      state.recurring.push(row);
+      await addHistory("定例", `定例「${content}」を追加しました（${recurringWhen(row)}）`);
+    }
+    closeRecModal();
+    await generateRecurringCards(); // 今日が該当日ならすぐボードへ
+    render(); toast("保存しました");
+  }catch(e){ console.error(e); toast("保存に失敗しました：" + (e.message||e)); }
+  finally{ btn.disabled = false; }
+}
+async function deleteRec(){
+  if(!editingRec) return;
+  if(!confirm(`定例「${editingRec.content}」を削除しますか？`)) return;
+  try{
+    await dbDelete("recurring", editingRec.id);
+    state.recurring = state.recurring.filter(r=>r.id!==editingRec.id);
+    await addHistory("定例", `定例「${editingRec.content}」を削除しました`);
+    closeRecModal(); render(); toast("削除しました");
+  }catch(e){ toast("削除に失敗しました：" + (e.message||e)); }
+}
+
+/* ============================================================
+   BGM（WebAudio生成・初期OFF・外部ファイルなし）
+   非常に落ち着いたアンビエント：ゆっくり移る和音パッド
+   ============================================================ */
+let bgm = null;
+function toggleBGM(){
+  const btn = $("bgmBtn");
+  if(bgm){
+    const {ctx, master} = bgm; bgm = null;
+    master.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
+    setTimeout(()=>ctx.close(), 1400);
+    btn.classList.remove("on"); btn.title = "落ち着いたBGM";
+    return;
+  }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const master = ctx.createGain(); master.gain.value = 0;
+  const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 900;
+  master.connect(filter); filter.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2.5);
+  // Cメジャー9 → Aマイナー7 → Fメジャー7 → G6 をゆっくり循環
+  const chords = [
+    [130.81,196.00,246.94,293.66,329.63],
+    [110.00,164.81,196.00,261.63,329.63],
+    [87.31,130.81,164.81,220.00,329.63],
+    [98.00,146.83,196.00,246.94,293.66]
+  ];
+  let step = 0, oscs = [];
+  function playChord(){
+    if(!bgm) return;
+    const t = ctx.currentTime;
+    oscs.forEach(o=>{ try{ o.gain.linearRampToValueAtTime(0, t+4); o.osc.stop(t+4.2);}catch(e){} });
+    oscs = chords[step % chords.length].map((freq,i)=>{
+      const osc = ctx.createOscillator(); osc.type = i===0 ? "sine" : "triangle";
+      osc.frequency.value = freq;
+      const g = ctx.createGain(); g.gain.value = 0;
+      g.gain.linearRampToValueAtTime(i===0?0.5:0.22, t+3.5);
+      osc.connect(g); g.connect(master); osc.start(t);
+      return {osc, gain:g};
+    });
+    step++;
+    bgm.timer = setTimeout(playChord, 9000);
+  }
+  bgm = {ctx, master, timer:null};
+  playChord();
+  btn.classList.add("on"); btn.title = "BGMを止める";
+}
+
+/* ============================================================
+   認証・初期化
+   ============================================================ */
+function showApp(){
+  $("loginView").style.display = "none";
+  $("appView").style.display = "block";
+  $("addBtn").style.display = "flex";
+  if(demoMode) $("demoTag").textContent = "（デモモード）";
+}
+function showLogin(){
+  $("loginView").style.display = "flex";
+  $("appView").style.display = "none";
+  $("addBtn").style.display = "none";
+  if(demoMode) $("demoNote").style.display = "block";
+}
+async function doLogin(){
+  const email = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
+  $("loginError").textContent = "";
+  if(demoMode){ showApp(); await reloadAll(true); return; }
+  if(!email || !password){ $("loginError").textContent = "メールアドレスとパスワードを入れてください"; return; }
+  const btn = $("loginBtn"); btn.disabled = true; btn.textContent = "ログイン中…";
+  try{
+    const {error} = await sb.auth.signInWithPassword({email, password});
+    if(error) throw error;
+    showApp(); await reloadAll(true);
+  }catch(e){
+    $("loginError").textContent = "ログインできませんでした。パスワードを確認してください。";
+    console.error(e);
+  }finally{ btn.disabled = false; btn.textContent = "ログイン"; }
+}
+async function doLogout(){
+  if(bgm) toggleBGM();
+  if(!demoMode && sb) await sb.auth.signOut();
+  showLogin();
+}
+
+function bindStaticEvents(){
+  $("loginBtn").onclick = doLogin;
+  $("loginPassword").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
+  $("logoutBtn").onclick = doLogout;
+  $("reloadBtn").onclick = ()=>reloadAll(false);
+  $("bgmBtn").onclick = toggleBGM;
+  document.querySelectorAll("#tabs .tab").forEach(t=>{
+    t.onclick = ()=>{ state.tab = t.dataset.tab; render(); };
+  });
+  $("destChips").addEventListener("click", e=>{
+    const chip = e.target.closest("[data-dest]");
+    if(chip){ state.destFilter = chip.dataset.dest; render(); }
+  });
+  let searchTimer = null;
+  $("searchBox").addEventListener("input", e=>{
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(()=>{ state.search = e.target.value.trim(); render(); }, 180);
+  });
+  $("addBtn").onclick = ()=>openCardModal(null, state.tab==="rules" ? "ルール" : null);
+  $("fDestination").addEventListener("change", toggleRuleCatField);
+  $("fPrioritySeg").querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>setSeg("fPrioritySeg","p",b.dataset.p);
+  });
+  $("rPrioritySeg").querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>setSeg("rPrioritySeg","p",b.dataset.p);
+  });
+  $("rRecurrenceSeg").querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>{ setSeg("rRecurrenceSeg","r",b.dataset.r); toggleRecFields(); };
+  });
+  $("photoInput").addEventListener("change", e=>{
+    onPhotoFiles([...e.target.files]); e.target.value = "";
+  });
+  $("cardSaveBtn").onclick = saveCard;
+  $("cardCancelBtn").onclick = closeCardModal;
+  $("cardDeleteBtn").onclick = deleteCard;
+  $("recSaveBtn").onclick = saveRec;
+  $("recCancelBtn").onclick = closeRecModal;
+  $("recDeleteBtn").onclick = deleteRec;
+  for(const id of ["cardModalBack","recModalBack"]){
+    $(id).addEventListener("click", e=>{ if(e.target===$(id)) $(id).classList.remove("show"); });
+  }
+  $("photoViewer").onclick = ()=>$("photoViewer").classList.remove("show");
+  document.addEventListener("keydown", e=>{
+    if(e.key==="Escape"){
+      $("cardModalBack").classList.remove("show");
+      $("recModalBack").classList.remove("show");
+      $("photoViewer").classList.remove("show");
+    }
+  });
+  // 画面に戻ってきたら最新化（定例の当日生成もここで拾う）
+  document.addEventListener("visibilitychange", ()=>{
+    if(!document.hidden && $("appView").style.display==="block") reloadAll(true);
+  });
+}
+
+async function init(){
+  bindStaticEvents();
+  if(demoMode){ showLogin(); return; }
+  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY);
+  const {data} = await sb.auth.getSession();
+  if(data && data.session){ showApp(); await reloadAll(true); }
+  else showLogin();
+}
+init();
+</script>
+</body>
+</html>
