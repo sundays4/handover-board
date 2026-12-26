@@ -58,17 +58,17 @@ header .spacer{flex:1}
 .myNameSelect{padding:8px 10px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
   font-size:13px;font-weight:600;color:var(--ink);box-shadow:var(--shadow);max-width:150px}
 .tabLabelShort{display:none}
-.staffNameBtn{flex:1;text-align:left;font-weight:600;padding:4px 2px;min-width:0}
+.staffNameBtn{flex:1;text-align:left;font-weight:600;padding:4px 2px;min-width:0;overflow-wrap:anywhere}
 .breadcrumb{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);margin-bottom:4px}
 .breadcrumb button{color:var(--accent);font-weight:600;padding:4px 2px}
 .breadcrumb .crumbSep{color:var(--muted)}
-.breadcrumb strong{color:var(--ink)}
+.breadcrumb strong{color:var(--ink);min-width:0;overflow-wrap:anywhere}
 .staffPageTitle{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:2px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .selfTag{background:var(--accent);color:#fff}
 .todoRow{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);
   border-radius:14px;padding:9px 13px;margin-bottom:7px}
 .todoRow input[type=checkbox]{width:21px;height:21px;accent-color:var(--accent);flex:0 0 auto;cursor:pointer}
-.todoRow .todoText{flex:1;min-width:0;word-break:break-word}
+.todoRow .todoText{flex:1;min-width:0;word-break:break-word;overflow-wrap:anywhere}
 .todoRow.done .todoText{color:var(--muted);text-decoration:line-through}
 .todoDel{flex:0 0 auto;width:32px;height:32px;border-radius:10px;background:rgba(215,0,21,.08);
   color:var(--red);font-weight:700}
@@ -96,15 +96,17 @@ nav.tabs::-webkit-scrollbar{display:none}
 #colSwitch{display:none;gap:2px;margin-bottom:10px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12)}
 #colSwitch button{flex:1;padding:8px 4px;border-radius:980px;font-weight:600;color:var(--muted);font-size:14px}
 #colSwitch button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
-.column{background:#eceef1;
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;min-width:0;max-width:100%}
+.column{background:#eceef1;min-width:0;max-width:100%;
   border:1px solid var(--line);border-radius:var(--radius);padding:12px;min-height:180px;
   transition:background-color .2s,transform .25s var(--spring)}
 .column.dragover{background:rgba(0,113,227,.10);transform:scale(1.01)}
 .column h2{font-size:15px;font-weight:700;margin:2px 4px 10px;display:flex;align-items:center;gap:7px}
 .column h2 .cnt{background:rgba(120,120,128,.16);color:var(--muted);border-radius:999px;padding:0 8px;font-size:12px;font-weight:700}
+.colCards{min-width:0;max-width:100%}
 .empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  min-width:0;max-width:100%;overflow-wrap:anywhere;
   padding:12px 14px;margin-bottom:9px;cursor:pointer;touch-action:pan-y;
   transition:transform .22s var(--spring),box-shadow .22s}
 .card:active{transform:scale(.985)}
@@ -113,34 +115,34 @@ nav.tabs::-webkit-scrollbar{display:none}
 .card.overdue{border-left:4px solid var(--red)}
 .card.dueToday{border-left:4px solid #e8890c}
 .card .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:5px}
-.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(120,120,128,.12);color:var(--ink)}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(120,120,128,.12);color:var(--ink);max-width:100%;overflow-wrap:anywhere}
 .tag.dest{background:var(--ink);color:#fff}
 .tag.urgentTag{background:var(--red);color:#fff}
 .tag.deadline{background:#fff4e0;color:#8a5a00}
 .tag.deadline.over{background:var(--red);color:#fff}
 .tag.deadline.today{background:#fdebd3;color:#9a4a00;font-weight:700}
 .tag.recurring{background:#e6f6ea;color:#1d7a3a}
-.card .content{font-size:15px;white-space:pre-wrap;word-break:break-word}
-.card .who{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
-.card .content a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
-.card .urlList{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-.card .urlList a,.recUrls a{display:block;padding:7px 10px;border-radius:10px;background:rgba(0,113,227,.07);
+.card .content{font-size:15px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.card .who{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.card .content a,.panel a,.recRow a,.calDetail a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.card .urlList{display:flex;flex-direction:column;gap:4px;margin-top:8px;min-width:0;max-width:100%}
+.card .urlList a,.recUrls a{display:block;min-width:0;max-width:100%;padding:7px 10px;border-radius:10px;background:rgba(0,113,227,.07);
   color:var(--accent);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .urlList a:active,.recUrls a:active{background:rgba(0,113,227,.16)}
-.recUrls{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.recUrls{display:flex;flex-direction:column;gap:4px;margin-top:6px;min-width:0;max-width:100%}
 .field .urlHelp{font-size:12px;color:var(--muted);margin-top:4px}
 .field textarea.urlInput{min-height:64px}
 .card .photos{display:flex;gap:6px;margin-top:8px}
 .card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
-.moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.moveRow button{flex:1;min-width:70px;padding:7px 4px;border-radius:980px;background:rgba(0,113,227,.08);
+.moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;min-width:0;max-width:100%}
+.moveRow button{flex:1 1 0;min-width:0;padding:7px 4px;border-radius:980px;background:rgba(0,113,227,.08);
   font-size:12.5px;font-weight:600;color:var(--accent)}
 .moveRow button.doneBtn{background:var(--accent);color:#fff}
-.panel{background:#fff;
+.panel{background:#fff;min-width:0;max-width:100%;overflow-wrap:anywhere;
   border:1px solid var(--line);border-radius:var(--radius);padding:16px;animation:rise .35s var(--spring)}
 .panel h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:2px 0 12px}
 .panel h3{font-size:15px;font-weight:700;margin:18px 0 8px}
-.listGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.listGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px;min-width:0;max-width:100%}
 .ruleCatHead{display:flex;align-items:center;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
 .ruleCatHead:first-child{margin-top:2px}
 .ruleCatHead .name{font-weight:700;font-size:15px}
@@ -154,16 +156,16 @@ nav.tabs::-webkit-scrollbar{display:none}
 .primaryBtn{padding:10px 20px;border-radius:980px;background:var(--accent);color:#fff;font-weight:600}
 .primaryBtn:hover{background:#0077ed}
 .primaryBtn:disabled{opacity:.55}
-.recRow,.histRow{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin-bottom:8px}
+.recRow,.histRow{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin-bottom:8px;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .recRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.recRow .grow{flex:1;min-width:180px}
+.recRow .grow{flex:1 1 180px;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .recRow .when{font-weight:700;color:var(--accent);font-size:13px}
 .histRow{font-size:13.5px}
 .histRow time{color:var(--muted);font-size:12px;display:block}
 .destList{position:relative}
 .destRow{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
   border-radius:14px;padding:9px 13px;margin-bottom:7px}
-.destRow .grow{flex:1;font-weight:600}
+.destRow .grow{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .dragHandle{flex:none;width:34px;height:34px;margin:-6px 0 -6px -6px;display:flex;align-items:center;justify-content:center;
   font-size:17px;color:var(--muted);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
   -webkit-tap-highlight-color:transparent;border-radius:10px}
@@ -181,17 +183,17 @@ body.listDragging{-webkit-user-select:none;user-select:none}
 .modalBack{position:fixed;inset:0;background:rgba(0,0,0,.32);
   display:none;align-items:flex-end;justify-content:center;z-index:60;opacity:0;transition:opacity .28s}
 .modalBack.show{display:flex;opacity:1}
-.modal{background:#fff;width:min(560px,100%);max-height:92dvh;overflow-y:auto;border-radius:26px 26px 0 0;padding:22px;
+.modal{background:#fff;width:min(560px,100%);min-width:0;max-width:100%;max-height:92dvh;overflow-y:auto;overflow-x:hidden;border-radius:26px 26px 0 0;padding:22px;
   transform:translateY(28px);transition:transform .38s var(--spring)}
 .modalBack.show .modal{transform:none}
 @media(min-width:640px){.modalBack{align-items:center;padding:18px}.modal{border-radius:26px;transform:translateY(12px) scale(.98)}}
 .modal h2{margin:0 0 14px;font-size:20px;font-weight:700;letter-spacing:-.01em}
-.field{margin-bottom:12px}
+.field{margin-bottom:12px;min-width:0;max-width:100%}
 .field label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
-.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
-  border-radius:12px;background:#fbfbfd;font-size:16px}
-.field textarea{min-height:88px;resize:vertical}
-.twoCol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field input,.field select,.field textarea{width:100%;min-width:0;max-width:100%;padding:11px 12px;border:1px solid var(--line);
+  border-radius:12px;background:#fbfbfd;font-size:16px;overflow-wrap:anywhere;word-break:break-all}
+.field textarea{min-height:88px;resize:vertical;white-space:pre-wrap}
+.twoCol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
 .seg{display:flex;gap:2px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12)}
 .seg button{flex:1;padding:8px;border-radius:980px;font-weight:600;color:var(--muted);font-size:14px}
 .seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -251,17 +253,17 @@ body.listDragging{-webkit-user-select:none;user-select:none}
 .archiveToggle input{width:17px;height:17px;accent-color:var(--accent)}
 .snapRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);
   border-radius:14px;padding:9px 13px;margin-bottom:7px}
-.snapRow .grow{flex:1;font-weight:600}
+.snapRow .grow{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .versionNote{text-align:center;color:var(--muted);font-size:11.5px;margin-top:18px}
 /* カレンダー（月間表） */
 .calHead{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
 .calHead .calTitle{font-size:17px;font-weight:700;flex:1}
 .calNav{width:34px;height:34px;border-radius:50%;background:rgba(120,120,128,.12);color:var(--accent);
   font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-width:0;max-width:100%}
 .calDow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:2px 0}
 .calDow.sun{color:var(--red)} .calDow.sat{color:var(--accent)}
-.calDay{min-height:64px;border-radius:12px;background:#fff;border:1px solid var(--line);padding:4px 5px;
+.calDay{min-height:64px;min-width:0;max-width:100%;border-radius:12px;background:#fff;border:1px solid var(--line);padding:4px 5px;
   text-align:left;vertical-align:top;overflow:hidden}
 .calDay.other{opacity:.35}
 .calDay.today{box-shadow:inset 0 0 0 2px var(--accent)}
@@ -272,7 +274,7 @@ body.listDragging{-webkit-user-select:none;user-select:none}
   border-radius:6px;padding:1px 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .calItem.urgent{background:rgba(215,0,21,.10)}
 .calMore{font-size:10px;color:var(--muted)}
-.calDetail{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.calDetail{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .calDetail h3{margin:0 0 8px}
 /* AI整理プレビュー */
 .aiBox{margin-top:12px;background:rgba(0,113,227,.05);border:1px solid rgba(0,113,227,.22);
@@ -316,8 +318,8 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 .printSheet .psPresenter{border-bottom:1.5px solid #000;min-width:130px;height:26px}
 .printSheet .psStamp{width:52px;height:52px;border:1.5px solid #000;display:flex;align-items:center;justify-content:center;
   font-size:11px;color:#333}
-.printSheet table{width:100%;border-collapse:collapse}
-.printSheet th,.printSheet td{border:1.5px solid #000;padding:7px 8px;vertical-align:top;text-align:left;word-break:break-word}
+.printSheet table{width:100%;max-width:100%;border-collapse:collapse;table-layout:auto}
+.printSheet th,.printSheet td{border:1.5px solid #000;padding:7px 8px;vertical-align:top;text-align:left;word-break:break-word;overflow-wrap:anywhere;min-width:0}
 .printSheet th{background:#ddd;font-weight:800;font-size:12.5px;text-align:center}
 .printSheet td.psCheck{width:30px;text-align:center;font-size:17px}
 .printSheet td.psDest{width:74px;font-weight:700}
@@ -326,7 +328,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 .printSheet td.psWho{width:64px}
 .printSheet .psImportant{font-weight:800;border:1.5px solid #000;padding:0 4px;margin-right:5px;white-space:nowrap}
 .printSheet .psNote{font-size:11.5px;color:#222;white-space:nowrap}
-.printSheet .psUrls{font-size:11.5px;color:#000;word-break:break-all;margin-top:3px}
+.printSheet .psUrls{font-size:11.5px;color:#000;word-break:break-all;overflow-wrap:anywhere;white-space:normal;margin-top:3px}
 .printSheet.roomy td{padding:13px 8px}
 .printSheet.roomy{font-size:14px}
 .printSheet.compact td{padding:4px 7px}
@@ -373,7 +375,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   nav.tabs .tab.active{background:transparent;box-shadow:none;color:var(--accent)}
   .badge{top:0;right:calc(50% - 24px)}
   #destChips{flex:0 0 auto;padding:8px 12px 6px}
-  #mainArea{flex:1;min-height:0;display:flex;flex-direction:column}
+  #mainArea{flex:1;min-height:0;min-width:0;max-width:100%;display:flex;flex-direction:column}
   #mainArea>.panel{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
     border-radius:0;border-left:none;border-right:none;padding:14px 12px calc(96px + env(safe-area-inset-bottom))}
   .versionNote{display:none}
@@ -384,7 +386,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     gap:10px;padding:0 12px calc(84px + env(safe-area-inset-bottom));align-items:stretch}
   .board::-webkit-scrollbar{display:none}
   .column{display:flex;flex-direction:column;flex:0 0 calc(100% - 26px);scroll-snap-align:start;
-    min-height:0;padding:10px 10px 6px}
+    min-width:0;max-width:calc(100% - 26px);min-height:0;padding:10px 10px 6px}
   .column h2{flex:0 0 auto}
   .colCards{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
   /* カードはコンパクトに */
@@ -452,7 +454,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 
   <div id="destChips"></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v2.4（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v2.5（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="addBtn" aria-label="引き継ぎを追加">＋</button>
@@ -718,12 +720,23 @@ function urlsOf(row){
 function displayContent(row){
   return normalizeUrls(row && row.urls).length ? String(row.content||"") : splitFallbackUrls(row && row.content).content;
 }
+/* 表示用ラベル（v2.5〜）：ホスト名＋短いパスに省略し、長いURLでも1行に収める。
+   リンク先（href）は元のURLのまま。全文は title と印刷シートで確認できる */
 function urlLabel(u){
   try{
     const x = new URL(u);
-    const path = (x.pathname && x.pathname!=="/") ? x.pathname : "";
-    return x.hostname + path + (x.search||"");
-  }catch(e){ return u; }
+    let path = (x.pathname && x.pathname!=="/") ? x.pathname : "";
+    try{ path = decodeURIComponent(path); }catch(e){}
+    const full = x.hostname + path + (x.search||"") + (x.hash||"");
+    const MAX = 42;
+    if(full.length <= MAX) return full;
+    const base = x.hostname + path;
+    if(base.length > MAX-1) return base.slice(0, MAX-1) + "…";
+    return base + "…";
+  }catch(e){
+    const t = String(u||"");
+    return t.length > 42 ? t.slice(0,41) + "…" : t;
+  }
 }
 function urlsHTML(row){
   const urls = urlsOf(row);
@@ -751,7 +764,7 @@ function linkifyContent(text){
     }
     const u = validHttpUrl(raw);
     out += esc(src.slice(last, m.index));
-    out += u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(raw)}</a>${esc(trail)}`
+    out += u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}">${esc(urlLabel(u))}</a>${esc(trail)}`
              : esc(m[0]);
     last = m.index + m[0].length;
   }
