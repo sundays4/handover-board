@@ -339,6 +339,30 @@ body.hasSelection #mailAddBtn{bottom:calc(152px + env(safe-area-inset-bottom))}
 .calDue{display:inline-block;font-size:10px;font-weight:700;background:var(--red);color:#fff;
   border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .calDue.doneOnly{background:rgba(120,120,128,.55)}
+/* 読み込み中スピナー（v3.3〜） */
+.spinner{width:46px;height:46px;border-radius:50%;flex:0 0 auto;
+  border:4px solid rgba(0,113,227,.18);border-top-color:var(--accent);
+  animation:spin .8s linear infinite}
+.spinner.small{width:18px;height:18px;border-width:2.5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loadingOverlay{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;
+  background:linear-gradient(160deg,#f5f5f7,#eef0f3 55%,#f7f7f9);
+  opacity:1;transition:opacity .25s ease}
+#loadingOverlay.hide{opacity:0;pointer-events:none}
+#loadingOverlay .loadingTitle{font-size:20px;font-weight:700;letter-spacing:-.01em}
+#loadingOverlay .loadingSub{font-size:13.5px;color:var(--muted);margin-top:-8px}
+#miniLoading{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(8px);z-index:47;display:flex;align-items:center;gap:9px;
+  padding:9px 16px 9px 12px;border-radius:999px;background:rgba(29,29,31,.92);color:#fff;
+  font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);
+  opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;white-space:nowrap}
+#miniLoading.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#reloadBtn.spinning{animation:spin .8s linear infinite;color:var(--accent)}
+@media (prefers-reduced-motion:reduce){
+  .spinner,#reloadBtn.spinning{animation:spin 2.6s linear infinite!important}
+  #loadingOverlay,#miniLoading{transition:none!important}
+}
 #initError{display:none;max-width:480px;margin:18vh auto;padding:26px;background:#fff;border-radius:20px;
   box-shadow:var(--shadow);text-align:center}
 #initError h2{margin:0 0 8px;font-size:19px}
@@ -473,6 +497,15 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
 </head>
 <body>
 
+<div id="loadingOverlay" role="status" aria-live="polite" aria-label="読み込み中">
+  <div class="spinner" aria-hidden="true"></div>
+  <div class="loadingTitle" id="loadingText">読み込み中…</div>
+  <div class="loadingSub">ログイン確認・データ取得中です</div>
+</div>
+<div id="miniLoading" role="status" aria-live="polite" aria-hidden="true">
+  <span class="spinner small" aria-hidden="true"></span><span>読み込み中…</span>
+</div>
+
 <div id="loginView">
   <div class="loginCard">
     <h1>引継ボード</h1>
@@ -509,7 +542,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.2（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.3（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -1331,6 +1364,7 @@ function replaceInState(kind, row){
 async function loadArchivedCards(){
   if(demoMode || !sb || state.archivedLoaded || state.archivedLoading) return;
   state.archivedLoading = true;
+  beginMiniLoading();
   try{
     const cardCols = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,version,created_at,updated_at";
     const cutoff = new Date(Date.now() - DONE_ARCHIVE_MS).toISOString();
@@ -1351,10 +1385,12 @@ async function loadArchivedCards(){
     console.error("アーカイブ取得失敗", e);
   }finally{
     state.archivedLoading = false;
+    endMiniLoading();
   }
 }
 async function refreshArchivedCount(){
   if(demoMode || !sb || state.archivedLoaded) return;
+  beginMiniLoading();
   try{
     const cutoff = new Date(Date.now() - DONE_ARCHIVE_MS).toISOString();
     let cq = sb.from(TABLES.cards).select("id",{count:"exact",head:true})
@@ -1363,6 +1399,31 @@ async function refreshArchivedCount(){
     const {count,error} = await cq;
     if(!error && typeof count==="number"){ state.archivedCount = count; render(); }
   }catch(e){ /* 件数表示だけなので失敗しても止めない */ }
+  finally{ endMiniLoading(); }
+}
+/* 読み込み中表示（v3.3〜）: 初回は全画面、以降は小さな表示＋再読み込みボタン回転 */
+let miniLoadingDepth = 0;
+function hideLoadingOverlay(){
+  const o = $("loadingOverlay"); if(!o || o.classList.contains("hide")) return;
+  o.classList.add("hide"); o.setAttribute("aria-hidden","true");
+  setTimeout(()=>{ o.style.display = "none"; }, 300);
+}
+function showLoadingOverlay(text){
+  const o = $("loadingOverlay"); if(!o) return;
+  if(text) $("loadingText").textContent = text;
+  o.style.display = "flex"; o.removeAttribute("aria-hidden");
+  o.classList.remove("hide"); // 同期で外す（直後のreloadAll判定と競合させない）
+}
+function beginMiniLoading(){
+  miniLoadingDepth++;
+  const m = $("miniLoading");
+  if(m){ m.classList.add("show"); m.setAttribute("aria-hidden","false"); }
+}
+function endMiniLoading(){
+  miniLoadingDepth = Math.max(0, miniLoadingDepth - 1);
+  if(miniLoadingDepth > 0) return;
+  const m = $("miniLoading");
+  if(m){ m.classList.remove("show"); m.setAttribute("aria-hidden","true"); }
 }
 let reloadRunning = false, reloadQueued = false;
 /* permission denied / JWT切れはセッション切れで anon 扱いになったときに出る
@@ -1387,6 +1448,9 @@ async function handleAuthError(e){
 async function reloadAll(silent){
   if(reloadRunning){ reloadQueued = true; return; }
   reloadRunning = true;
+  const overlayShown = !$("loadingOverlay").classList.contains("hide");
+  if(!overlayShown) beginMiniLoading();
+  $("reloadBtn").classList.add("spinning");
   try{
     await dbLoadAll();
     await pruneOldHistory();
@@ -1401,6 +1465,9 @@ async function reloadAll(silent){
     toast("読み込みに失敗しました：" + (e.message||e));
   }finally{
     reloadRunning = false;
+    $("reloadBtn").classList.remove("spinning");
+    if(!overlayShown) endMiniLoading();
+    hideLoadingOverlay();
     if(reloadQueued){ reloadQueued = false; reloadAll(true); }
   }
 }
@@ -3633,6 +3700,7 @@ function isMissingTableError(e){
 async function loadSnapshotList(){
   if(snapshotsLoading) return;
   snapshotsLoading = true;
+  beginMiniLoading();
   try{
     if(demoMode){
       demoDB = demoDB || demoLoad();
@@ -3652,6 +3720,7 @@ async function loadSnapshotList(){
   }finally{
     snapshotsLoading = false;
     state.snapshotsLoaded = true;
+    endMiniLoading();
   }
 }
 async function pruneSnapshots(){
@@ -3882,9 +3951,10 @@ async function doLogin(){
   const email = $("loginEmail").value.trim();
   const password = $("loginPassword").value;
   $("loginError").textContent = "";
-  if(demoMode){ showApp(); await reloadAll(true); return; }
+  if(demoMode){ showLoadingOverlay("読み込み中…"); showApp(); await reloadAll(true); return; }
   if(!email || !password){ $("loginError").textContent = "メールアドレスとパスワードを入れてください"; return; }
   const btn = $("loginBtn"); btn.disabled = true; btn.textContent = "ログイン中…";
+  showLoadingOverlay("ログイン中…");
   try{
     const {error} = await sb.auth.signInWithPassword({email, password});
     if(error) throw error;
@@ -3892,7 +3962,7 @@ async function doLogin(){
   }catch(e){
     $("loginError").textContent = "ログインできませんでした。パスワードを確認してください。";
     console.error(e);
-  }finally{ btn.disabled = false; btn.textContent = "ログイン"; }
+  }finally{ btn.disabled = false; btn.textContent = "ログイン"; hideLoadingOverlay(); }
 }
 async function doLogout(){
   stopRealtime();
@@ -4088,16 +4158,17 @@ function bindStaticEvents(){
 async function init(){
   try{
     bindStaticEvents();
-    if(demoMode){ showLogin(); return; }
+    if(demoMode){ showLogin(); hideLoadingOverlay(); return; }
     if(!window.supabase) throw new Error("通信ライブラリを読み込めませんでした。電波の良い場所で再試行してください。");
     sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY);
     const {data,error} = await sb.auth.getSession();
     if(error) throw error;
     if(data && data.session){ showApp(); await reloadAll(true); startRealtime(); }
-    else showLogin();
+    else { showLogin(); hideLoadingOverlay(); }
   }catch(e){
     console.error(e);
     $("loginView").style.display = "none";
+    hideLoadingOverlay();
     $("initErrorMsg").textContent = e.message || String(e);
     $("initError").style.display = "block";
   }
