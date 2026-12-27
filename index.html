@@ -541,7 +541,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.5（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.6（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -759,6 +759,7 @@ let state = {
   phoneCol: "new",
   search: "",
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
+  historyLoaded: false, historyUnread: 0,
   templates: defaultTemplateRows(), templatesUnavailable: false,
   staff: defaultStaffRows(), staffUnavailable: false,
   categories: defaultCategoryRows(), categoriesUnavailable: false,
@@ -1059,7 +1060,7 @@ async function loadTemplates(){
   }
   try{
     const {data,error} = await sb.from(TABLES.templates)
-      .select("id,text,sort_order,created_at,updated_at")
+      .select("id,text,sort_order,created_at")
       .order("sort_order",{ascending:true}).order("created_at",{ascending:true});
     if(error) throw error;
     state.templates = sortTemplates(data || []);
@@ -1174,7 +1175,7 @@ async function loadCategories(){
   }
   try{
     const {data,error} = await sb.from(TABLES.categories)
-      .select("id,name,sort_order,created_at,updated_at")
+      .select("id,name,sort_order,created_at")
       .order("sort_order",{ascending:true}).order("created_at",{ascending:true});
     if(error) throw error;
     state.categories = sortCategories(data || []);
@@ -1185,6 +1186,8 @@ async function loadCategories(){
       if(!state.categories.length) state.categories = loadFallbackCategories(); }
   }
 }
+const CARD_COLS = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,version,created_at,updated_at";
+const RECURRING_COLS = "id,category,content,priority,author,assignee,recurrence,weekday,day_of_month,active,last_generated_on,urls,version,created_at,updated_at";
 async function dbLoadAll(){
   if(demoMode){
     demoDB = demoLoad();
@@ -1194,14 +1197,14 @@ async function dbLoadAll(){
     await loadTemplates();
     await loadStaffTodos();
     await loadCategories();
-    state.history = [...demoDB.history];
+    state.history = [...demoDB.history]; state.historyLoaded = true;
     state.snapshots = demoDB.snapshots.map(x=>({id:x.id,taken_on:x.taken_on,created_at:x.created_at}));
     state.snapshotsLoaded = true; state.snapshotsUnavailable = false;
     state.archivedLoaded = true;
     state.archivedCount = state.cards.filter(isArchivedDone).length;
     return;
   }
-  const cardCols = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,version,created_at,updated_at";
+  const cardCols = CARD_COLS;
   // 軽量化：完了アーカイブ（3日超）は通常取得から外す。検索・アーカイブ表示・
   // 月間表・バックアップのときに loadArchivedCards() で後から取得する。
   // 一度取得したら、その後の再読み込みでも保持する（表示中の消失防止）。
@@ -1212,7 +1215,21 @@ async function dbLoadAll(){
     if(!includeArchived) q = q.or(`status.neq.done,updated_at.gte.${archiveCutoff}`);
     return q.order("created_at",{ascending:false});
   };
-  let cardsRes = await cardQuery(cardCols);
+  // 軽量化(v3.6): 全テーブルを1回の並列取得に。履歴120件は設定を開くまで取らず、
+  // 未読バッジ用に件数だけ（head取得＝行を返さない）。アーカイブ件数も完了タブ表示時のみ。
+  const seen = store.get("handover-history-seen") || "";
+  const [cardsFirst,dests,cats,recsFirst,histCnt,archCnt] = await Promise.all([
+    cardQuery(cardCols),
+    sb.from(TABLES.destinations).select("id,name,sort_order,is_fixed,created_at").order("sort_order",{ascending:true}),
+    sb.from(TABLES.ruleCategories).select("id,name,created_at").order("created_at",{ascending:true}),
+    sb.from(TABLES.recurring).select(RECURRING_COLS).order("created_at",{ascending:true}),
+    state.historyLoaded
+      ? sb.from(TABLES.history).select("id,created_at,action,summary,card_id").order("created_at",{ascending:false}).limit(120)
+      : sb.from(TABLES.history).select("id",{count:"exact",head:true}).gt("created_at",seen),
+    (!includeArchived && state.tab==="done") ? fetchArchivedCount() : Promise.resolve({count:null,error:null}),
+    loadTemplates(), loadStaffTodos(), loadCategories()
+  ]);
+  let cardsRes = cardsFirst, recs = recsFirst;
   if(cardsRes.error && isMissingUrlsColumnError(cardsRes.error)){
     // urls列がまだ無い環境（schema.sql v2.2未実行）：列なしで読み、URLは内容末尾の【URL】記法で扱う
     state.urlsUnavailable = true;
@@ -1220,21 +1237,14 @@ async function dbLoadAll(){
   }else if(!cardsRes.error){
     state.urlsUnavailable = false;
   }
-  // アーカイブ件数だけは軽い count 取得で表示を維持する（宛先絞り込みにも合わせる）
-  let archivedCountQuery = Promise.resolve({count:null,error:null});
-  if(!includeArchived){
-    archivedCountQuery = fetchArchivedCount();
+  if(recs.error && isMissingUrlsColumnError(recs.error)){
+    state.recurringUrlsUnavailable = true;
+    recs = await sb.from(TABLES.recurring).select(RECURRING_COLS.replace(",urls","")).order("created_at",{ascending:true});
+  }else if(!recs.error){
+    state.recurringUrlsUnavailable = false;
   }
-  const [cards,dests,cats,recs,hist,archCnt] = await Promise.all([
-    Promise.resolve(cardsRes),
-    sb.from(TABLES.destinations).select("id,name,sort_order,is_fixed,created_at").order("sort_order",{ascending:true}),
-    sb.from(TABLES.ruleCategories).select("id,name,created_at").order("created_at",{ascending:true}),
-    sb.from(TABLES.recurring).select("*").order("created_at",{ascending:true}),
-    sb.from(TABLES.history).select("id,created_at,action,summary,card_id").order("created_at",{ascending:false}).limit(120),
-    archivedCountQuery
-  ]);
-  for(const r of [cards,dests,cats,recs,hist]) if(r.error) throw r.error;
-  state.cards = cards.data; state.destinations = dests.data;
+  for(const r of [cardsRes,dests,cats,recs]) if(r.error) throw r.error;
+  state.cards = cardsRes.data; state.destinations = dests.data;
   if(includeArchived){
     state.archivedLoaded = true;
     state.archivedCount = state.cards.filter(isArchivedDone).length;
@@ -1243,13 +1253,26 @@ async function dbLoadAll(){
     if(!archCnt.error && typeof archCnt.count==="number") state.archivedCount = archCnt.count;
   }
   applyDestinationOrderFallback();
-  state.ruleCategories = cats.data; state.recurring = recs.data; state.history = hist.data;
-  if(recs.data && recs.data.length) state.recurringUrlsUnavailable = !("urls" in recs.data[0]);
-  await loadTemplates();
-  await loadStaffTodos();
-  await loadCategories();
+  state.ruleCategories = cats.data; state.recurring = recs.data;
+  if(state.historyLoaded){ if(!histCnt.error) state.history = histCnt.data; }
+  else if(!histCnt.error && typeof histCnt.count==="number") state.historyUnread = histCnt.count;
 }
-
+/* 履歴120件は設定タブを開いたときに初めて取得する（v3.6遅延取得） */
+let historyLoading = false;
+async function loadHistoryList(){
+  if(state.historyLoaded || historyLoading) return;
+  if(demoMode){ state.historyLoaded = true; return; }
+  if(!sb) return;
+  historyLoading = true; beginMiniLoading();
+  try{
+    const {data,error} = await sb.from(TABLES.history)
+      .select("id,created_at,action,summary,card_id")
+      .order("created_at",{ascending:false}).limit(120);
+    if(error) throw error;
+    state.history = data || []; state.historyLoaded = true;
+  }catch(e){ console.error("履歴取得失敗", e); }
+  finally{ historyLoading = false; endMiniLoading(); }
+}
 async function dbInsert(kind, row){
   if(demoMode){
     demoDB[kind].unshift(row); demoSave(demoDB); return row;
@@ -1335,7 +1358,7 @@ async function addHistory(action, summary, cardId){
   const row = {id:uid(), created_at:new Date().toISOString(), action, summary, card_id:cardId||null};
   try{
     const saved = await dbInsert("history", row);
-    state.history.unshift(saved);
+    if(state.historyLoaded) state.history.unshift(saved); else state.historyUnread++;
   }catch(e){ /* 履歴の失敗で本処理は止めない */ }
 }
 /* 変更履歴は3日で自動削除（v2.1〜）。
@@ -1375,7 +1398,7 @@ async function loadArchivedCards(){
   state.archivedLoading = true;
   beginMiniLoading();
   try{
-    const cardCols = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,version,created_at,updated_at";
+    const cardCols = CARD_COLS;
     const cutoff = new Date(Date.now() - DONE_ARCHIVE_MS).toISOString();
     const cols = state.urlsUnavailable ? cardCols.replace(",urls","") : cardCols;
     let res = await sb.from(TABLES.cards).select(cols)
@@ -1468,11 +1491,12 @@ async function reloadAll(silent){
   $("reloadBtn").classList.add("spinning");
   try{
     await dbLoadAll();
-    await pruneOldHistory();
-    await generateRecurringCards();
-    await ensureDailySnapshot();
-    render();
-    resolvePhotoUrls();
+    render(); // 先に画面を出す。履歴整理・定例生成・バックアップは裏で（v3.6）
+    (async ()=>{
+      await pruneOldHistory();
+      if(await generateRecurringCards()) render();
+      await ensureDailySnapshot();
+    })().catch(e=>console.error(e));
     if(!silent) toast("再読み込みしました");
   }catch(e){
     console.error(e);
@@ -1755,12 +1779,17 @@ function openPrintPreview(){
   $("printModalBack").classList.add("show");
 }
 function closePrintPreview(){ $("printModalBack").classList.remove("show"); }
+let destChipsSig = "";
 function renderDestChips(){
   const names = ["すべて", ...destNames()];
   const open = state.cards.filter(c=>["new","todo","doing"].includes(c.status));
   const countFor = n => n==="すべて" ? open.length
     : n==="ルール" ? state.cards.filter(c=>c.status==="rule").length
     : open.filter(c=>normText(c.destination)===normText(n)).length;
+  const chipSig = names.join("|") + "#" + state.destFilter + "#" + state.tab + "#" + state.search
+    + "#" + state.catFilter + "#" + state.cards.map(c=>c.status[0]+normText(c.destination)+normText(c.category)).join(",");
+  if(chipSig === destChipsSig && $("destChips").children.length) return; // 変わっていなければ作り直さない
+  destChipsSig = chipSig;
   $("destChips").innerHTML = names.map(n=>{
     const cnt = countFor(n);
     const badge = cnt>0 ? `<span class="chipBadge">${cnt>99?"99+":cnt}</span>` : "";
@@ -2121,12 +2150,14 @@ function historyBody(){
   `;
 }
 function renderSettings(){
+  // 軽量化(v3.6): 畳んでいるセクションの本体HTMLは作らない（開くときに描画）
+  const body = (key, fn) => openSections[key] ? fn() : "";
   return `<div class="panel"><h2>設定</h2>
-    ${foldSection("recurring", "定例の一覧", state.recurring.length, recurringListBody())}
-    ${foldSection("destinations", "宛先の管理", state.destinations.length, destinationsBody())}
-    ${foldSection("categories", "区分の管理", state.categories.length, categoriesBody())}
-    ${foldSection("rules", "ルール", state.cards.filter(c=>c.status==="rule").length, rulesBody())}
-    ${foldSection("history", "変更履歴", state.history.length, historyBody())}
+    ${foldSection("recurring", "定例の一覧", state.recurring.length, body("recurring", recurringListBody))}
+    ${foldSection("destinations", "宛先の管理", state.destinations.length, body("destinations", destinationsBody))}
+    ${foldSection("categories", "区分の管理", state.categories.length, body("categories", categoriesBody))}
+    ${foldSection("rules", "ルール", state.cards.filter(c=>c.status==="rule").length, body("rules", rulesBody))}
+    ${foldSection("history", "変更履歴", state.historyLoaded ? state.history.length : state.historyUnread, body("history", historyBody))}
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
@@ -2146,7 +2177,8 @@ function renderSearch(){
 }
 function updateHistoryBadge(){
   const seen = store.get("handover-history-seen") || "";
-  const unread = state.history.filter(h=>h.created_at > seen).length;
+  const unread = state.historyLoaded
+    ? state.history.filter(h=>h.created_at > seen).length : state.historyUnread;
   const b = $("historyBadge");
   b.textContent = unread > 99 ? "99+" : String(unread);
   b.classList.toggle("show", unread>0 && !(state.tab==="settings" && openSections.history));
@@ -2705,9 +2737,12 @@ function render(){
   else if(state.tab==="staff") area.innerHTML = renderStaff();
   else if(state.tab==="settings"){
     if(!state.snapshotsLoaded && !snapshotsLoading) loadSnapshotList().then(()=>{ if(state.tab==="settings") render(); });
+    if(!state.historyLoaded && !historyLoading) loadHistoryList().then(()=>{ if(state.tab==="settings") render(); });
     area.innerHTML = renderSettings();
-    if(openSections.history && state.history.length)
+    if(openSections.history && state.history.length){
       store.set("handover-history-seen", state.history[0].created_at);
+      state.historyUnread = 0;
+    }
   }
   updateHistoryBadge();
   updateSelectBar();
@@ -2951,11 +2986,15 @@ function bindMainEvents(){
     btn.onclick = ()=>{
       const key = btn.dataset.foldToggle;
       openSections[key] = !openSections[key];
-      if(key==="history" && openSections.history && state.history.length){
-        store.set("handover-history-seen", state.history[0].created_at);
+      if(key==="history" && openSections.history){
+        if(state.history.length) store.set("handover-history-seen", state.history[0].created_at);
+        state.historyUnread = 0;
         updateHistoryBadge();
+        if(!state.historyLoaded) loadHistoryList().then(()=>render());
       }
       if(key==="donePrevious"){ render(); return; }
+      const bodyEl = area.querySelector(`[data-fold-body="${key}"]`);
+      if(openSections[key] && bodyEl && !bodyEl.innerHTML.trim()){ render(); return; }
       btn.setAttribute("aria-expanded", String(openSections[key]));
       const body = area.querySelector(`[data-fold-body="${key}"]`);
       if(body) body.hidden = !openSections[key];
@@ -3125,7 +3164,7 @@ function endMutation(){
 function flushRealtimeDeferred(){
   if(listDragActive || mutationDepth > 0 || !realtimeDeferred) return;
   realtimeDeferred = false;
-  scheduleRealtimeReload();
+  scheduleRealtimeRender();
 }
 /* 並び順の保存（離した時に1回だけ、順序が変わった行だけ更新）。
    画面は呼び出し側で即時反映済み。失敗したら呼び出し側が元の順序へ戻す */
@@ -3959,25 +3998,54 @@ function viewerStep(dir){
 /* ---------- リアルタイム反映（Supabase Realtime） ---------- */
 let realtimeChannel = null;
 let realtimeTimer = null;
-function scheduleRealtimeReload(){
+/* 軽量化(v3.6): 変更行だけを state へ差分反映し、全件再取得しない。
+   行が取れない場合だけ従来の全再読み込みに落とす */
+const REALTIME_SORT = {
+  destinations: a=>a.sort((x,y)=>(x.sort_order||0)-(y.sort_order||0)),
+  templates: a=>sortTemplates(a), staff: a=>sortStaff(a), categories: a=>sortCategories(a),
+  ruleCategories: a=>a.sort((x,y)=>String(x.created_at||"").localeCompare(String(y.created_at||""))),
+  recurring: a=>a.sort((x,y)=>String(x.created_at||"").localeCompare(String(y.created_at||""))),
+  cards: a=>a.sort((x,y)=>String(y.created_at||"").localeCompare(String(x.created_at||"")))
+};
+function applyRealtimeChange(kind, payload){
+  const arr = state[kind];
+  if(!Array.isArray(arr)) return false;
+  if(payload.eventType === "DELETE"){
+    const id = payload.old && payload.old.id;
+    if(!id) return false;
+    state[kind] = arr.filter(x=>x.id!==id);
+    if(kind==="cards") selectedCards.delete(id);
+    return true;
+  }
+  const row = payload.new;
+  if(!row || !row.id) return false;
+  const i = arr.findIndex(x=>x.id===row.id);
+  if(i>=0 && row.version!=null && arr[i].version!=null && row.version < arr[i].version) return true;
+  if(i>=0) arr[i] = row; else arr.unshift(row);
+  if(REALTIME_SORT[kind]) state[kind] = REALTIME_SORT[kind](state[kind]);
+  if(kind==="destinations") applyDestinationOrderFallback();
+  return true;
+}
+function scheduleRealtimeRender(){
   if(listDragActive || mutationDepth > 0){ realtimeDeferred = true; return; }
   clearTimeout(realtimeTimer);
   realtimeTimer = setTimeout(()=>{
-    if(document.hidden) return; // 非表示中は再取得しない（戻ったときに visibilitychange で最新化）
+    if(document.hidden) return; // 非表示中は描画しない（戻ったときに visibilitychange で最新化）
     if(listDragActive || mutationDepth > 0){ realtimeDeferred = true; return; }
     const modalOpen = document.querySelector(".modalBack.show");
     const ae = document.activeElement;
     const typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id!=="searchBox";
-    if(modalOpen || typing){ scheduleRealtimeReload(); return; } // 入力中は邪魔しない
-    if($("appView").classList.contains("show")) reloadAll(true);
-  }, 1000);
+    if(modalOpen || typing){ scheduleRealtimeRender(); return; } // 入力中は邪魔しない
+    if($("appView").classList.contains("show")) render();
+  }, 400);
 }
 function startRealtime(){
   if(demoMode || !sb || realtimeChannel) return;
   realtimeChannel = sb.channel("handover-board");
-  for(const table of Object.values(TABLES).filter(t=>t!==TABLES.history && t!==TABLES.snapshots)){
+  for(const [kind,table] of Object.entries(TABLES).filter(([k])=>k!=="history" && k!=="snapshots")){
     realtimeChannel.on("postgres_changes", {event:"*", schema:"public", table},
-      ()=>scheduleRealtimeReload());
+      payload=>{ if(applyRealtimeChange(kind, payload)) scheduleRealtimeRender();
+                 else reloadAll(true); });
   }
   realtimeChannel.subscribe();
 }
