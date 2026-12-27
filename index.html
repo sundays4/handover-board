@@ -25,10 +25,13 @@ body{
   background:linear-gradient(160deg,#f5f5f7,#eef0f3 55%,#f7f7f9);
 }
 @media (prefers-reduced-motion:reduce){body{animation:none}*{transition:none!important;animation:none!important}}
-button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;
+button{font:inherit;cursor:pointer;touch-action:manipulation;border:none;background:none;color:inherit;
   transition:transform .18s var(--spring),background-color .18s,opacity .18s}
 button:active{transform:scale(.96)}
-input,select,textarea{font:inherit;color:var(--ink)}
+input,select,textarea{font:inherit;color:var(--ink);touch-action:manipulation}
+/* iOSは入力欄の文字が16px未満だとフォーカス時に自動ズームする。
+   全入力欄を16px以上にして防ぐ（ピンチズーム自体は無効化しない） */
+input,select,textarea{font-size:16px!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #loginView{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
 .loginCard{background:#fff;
@@ -89,7 +92,10 @@ nav.tabs::-webkit-scrollbar{display:none}
 .badge{position:absolute;top:1px;right:1px;z-index:2;min-width:19px;height:19px;padding:0 5px;border-radius:999px;
   background:var(--red);color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center}
 .badge.show{display:inline-flex}
-#destChips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+#filterBar{display:flex;align-items:center;gap:8px;min-width:0}
+#destChips{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+#catFilter{flex:0 0 auto;max-width:150px;padding:7px 10px;border-radius:980px;background:rgba(255,255,255,.85);
+  border:1px solid var(--line);font-weight:600;color:var(--ink);box-shadow:var(--shadow)}
 #destChips::-webkit-scrollbar{display:none}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 13px;border-radius:980px;background:rgba(255,255,255,.85);border:1px solid var(--line);
   font-size:13px;color:var(--ink);white-space:nowrap;flex:0 0 auto}
@@ -227,6 +233,7 @@ body.hasSelection #mailAddBtn{bottom:calc(152px + env(safe-area-inset-bottom))}
 .field label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
 .field input,.field select,.field textarea{width:100%;min-width:0;max-width:100%;padding:11px 12px;border:1px solid var(--line);
   border-radius:12px;background:#fbfbfd;font-size:16px;overflow-wrap:anywhere;word-break:break-all}
+.field input[type="date"]{-webkit-appearance:none;appearance:none;text-align:left}
 .field textarea{min-height:88px;resize:vertical;white-space:pre-wrap}
 .twoCol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
 .seg{display:flex;gap:2px;padding:3px;border-radius:980px;background:rgba(120,120,128,.12)}
@@ -418,7 +425,10 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   nav.tabs .tab::before{content:attr(data-icon);font-size:19px;line-height:1.15;font-weight:400}
   nav.tabs .tab.active{background:transparent;box-shadow:none;color:var(--accent)}
   .badge{top:0;right:calc(50% - 24px)}
-  #destChips{flex:0 0 auto;padding:8px 12px 6px}
+  #filterBar{flex:0 0 auto;padding:0 12px}
+  #destChips{padding:8px 0 6px}
+  #catFilter{max-width:118px;padding:6px 8px}
+  .twoCol.stackOnPhone{grid-template-columns:minmax(0,1fr)}
   #mainArea{flex:1;min-height:0;min-width:0;max-width:100%;display:flex;flex-direction:column}
   #mainArea>.panel{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
     border-radius:0;border-left:none;border-right:none;padding:14px 12px calc(96px + env(safe-area-inset-bottom))}
@@ -485,7 +495,6 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <div class="spacer"></div>
     <select id="myNameSelect" class="myNameSelect" title="自分を選ぶ" aria-label="自分を選ぶ"></select>
     <button class="iconBtn" id="reloadBtn" title="再読み込み" aria-label="再読み込み">⟳</button>
-    <button class="textBtn" id="logoutBtn">ログアウト</button>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -494,12 +503,13 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <button class="tab" data-tab="rules" data-icon="☰">ルール</button>
     <button class="tab" data-tab="recurring" data-icon="▤">月間表</button>
     <button class="tab" data-tab="staff" data-icon="人">スタッフ</button>
-    <button class="tab" data-tab="history" data-icon="↺"><span class="tabLabel">変更履歴</span><span class="tabLabelShort">履歴</span><span class="badge" id="historyBadge"></span></button>
+    <button class="tab" data-tab="settings" data-icon="⚙">設定<span class="badge" id="historyBadge"></span></button>
   </nav>
 
-  <div id="destChips"></div>
+  <div id="filterBar"><div id="destChips"></div>
+    <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.1（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.2（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -554,7 +564,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
         <input id="fAuthorFree" placeholder="記入者名を入力" style="display:none;margin-top:6px"></div>
       <div class="field"><label>担当者</label><input id="fAssignee" list="staffList" placeholder="名前（任意）"><datalist id="staffList"></datalist></div>
     </div>
-    <div class="twoCol">
+    <div class="twoCol stackOnPhone">
       <div class="field"><label>期限</label><input id="fDeadline" type="date"></div>
       <div class="field"><label>優先度</label>
         <div class="seg" id="fPrioritySeg">
@@ -713,6 +723,7 @@ function defaultTemplateRows(){
 let state = {
   tab: "board",
   destFilter: "すべて",
+  catFilter: "", // 区分フィルタ（""=すべて区分, "__none__"=区分なし）
   phoneCol: "new",
   search: "",
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
@@ -734,7 +745,7 @@ let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
 /* 折りたたみセクション開閉（v2.8〜月間表の管理、v2.9〜完了の以前分）。
    基本は畳み、開いた状態はタブ移動・再描画でも保持する
    （セッション内のみ、端末保存はしない） */
-const openSections = {recurring:false, destinations:false, categories:false, donePrevious:false};
+const openSections = {recurring:false, destinations:false, categories:false, ruleCategories:false, history:false, donePrevious:false};
 const photoUrlCache = {};    // Storageパス -> {url, at}（50分で再取得）      // 編集中カード（新規は null）
 let editingPhotos = [];      // 編集中の写真 data URL 配列
 let editingExtraUrls = [];   // 旧データの4件目以降URL（編集保存でも失わないよう保持）
@@ -1166,6 +1177,10 @@ async function dbLoadAll(){
     let cq = sb.from(TABLES.cards).select("id",{count:"exact",head:true})
       .eq("status","done").lt("updated_at",archiveCutoff);
     if(state.destFilter!=="すべて") cq = cq.eq("destination",state.destFilter);
+    if(state.catFilter==="__none__") cq = cq.eq("category","");
+    else if(state.catFilter) cq = cq.eq("category",state.catFilter);
+    if(state.catFilter==="__none__") cq = cq.eq("category","");
+    else if(state.catFilter) cq = cq.eq("category",state.catFilter);
     archivedCountQuery = cq;
   }
   const [cards,dests,cats,recs,hist,archCnt] = await Promise.all([
@@ -1202,8 +1217,13 @@ async function dbInsert(kind, row){
   return data;
 }
 /* version チェック付き更新。競合したら {conflict:true} を返す */
+/* updated_at 列があるテーブルだけに付ける。無いテーブル
+   （destinations/ruleCategories/history/snapshots/staff）へ送ると
+   「Could not find the 'updated_at' column」で失敗する（v3.2修正） */
+const TABLES_WITH_UPDATED_AT = new Set(["cards","recurring","templates","categories"]);
 async function dbUpdate(kind, id, patch, expectedVersion){
-  const full = {...patch, updated_at:new Date().toISOString()};
+  const full = {...patch};
+  if(TABLES_WITH_UPDATED_AT.has(kind)) full.updated_at = new Date().toISOString();
   if(expectedVersion != null) full.version = expectedVersion + 1;
   if(demoMode){
     const arr = demoDB[kind]; const i = arr.findIndex(x=>x.id===id);
@@ -1345,6 +1365,25 @@ async function refreshArchivedCount(){
   }catch(e){ /* 件数表示だけなので失敗しても止めない */ }
 }
 let reloadRunning = false, reloadQueued = false;
+/* permission denied / JWT切れはセッション切れで anon 扱いになったときに出る
+   （GRANTは authenticated のみ）。セッションが無ければ再ログイン案内へ。
+   セッションがあるのに権限エラーならGRANT不足なので、その旨を表示する */
+async function handleAuthError(e){
+  if(demoMode || !sb) return false;
+  const msg = String((e && e.message) || e || "");
+  if(!/permission denied|jwt|not authenticated|invalid claim/i.test(msg)) return false;
+  let session = null;
+  try{ const {data} = await sb.auth.getSession(); session = data && data.session; }catch(_){}
+  const expired = !session || (session.expires_at && session.expires_at*1000 < Date.now());
+  if(expired){
+    stopRealtime();
+    showLogin();
+    $("loginError").textContent = "ログインの有効期限が切れました。再度ログインしてください。";
+    return true;
+  }
+  toast("読み込み権限がありません。管理者に確認してください（GRANT設定）");
+  return true;
+}
 async function reloadAll(silent){
   if(reloadRunning){ reloadQueued = true; return; }
   reloadRunning = true;
@@ -1358,6 +1397,7 @@ async function reloadAll(silent){
     if(!silent) toast("再読み込みしました");
   }catch(e){
     console.error(e);
+    if(await handleAuthError(e)) return;
     toast("読み込みに失敗しました：" + (e.message||e));
   }finally{
     reloadRunning = false;
@@ -1411,7 +1451,9 @@ async function generateRecurringCards(){
    ============================================================ */
 function destNames(){ return state.destinations.map(d=>d.name); }
 function visibleCards(list){
-  return list.filter(c=> state.destFilter==="すべて" || c.destination===state.destFilter);
+  return list.filter(c=>
+    (state.destFilter==="すべて" || c.destination===state.destFilter) &&
+    (!state.catFilter || (state.catFilter==="__none__" ? !c.category : c.category===state.catFilter)));
 }
 function deadlineState(c){
   if(!c.deadline || c.status==="done" || c.status==="rule") return "";
@@ -1637,7 +1679,17 @@ function renderDestChips(){
     const badge = cnt>0 ? `<span class="chipBadge">${cnt>99?"99+":cnt}</span>` : "";
     return `<button class="chip${state.destFilter===n?" active":""}" data-dest="${esc(n)}">${esc(n)}${badge}</button>`;
   }).join("");
-  $("destChips").style.display = (state.tab==="board"||state.tab==="done") && !state.search ? "flex" : "none";
+  const showFilter = (state.tab==="board"||state.tab==="done") && !state.search;
+  $("filterBar").style.display = showFilter ? "flex" : "none";
+  if(showFilter){
+    const names2 = [...categoryNames()];
+    for(const c of state.cards) if(c.category && !names2.includes(c.category)) names2.push(c.category);
+    if(state.catFilter && state.catFilter!=="__none__" && !names2.includes(state.catFilter)) names2.push(state.catFilter);
+    $("catFilter").innerHTML = `<option value="">すべて区分</option>` +
+      names2.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("") +
+      `<option value="__none__">区分なし</option>`;
+    $("catFilter").value = state.catFilter;
+  }
 }
 function renderBoard(){
   const cols = ["new","todo","doing"];
@@ -1699,21 +1751,13 @@ function renderRules(){
                   {cat:null, items:rules.filter(r=>!r.rule_category_id)}];
   for(const g of groups){
     if(!g.cat && g.items.length===0 && state.ruleCategories.length>0) continue;
-    const head = g.cat
-      ? `<span class="name">${esc(g.cat.name)}</span>
-         <button class="miniBtn" data-rename-cat="${g.cat.id}">名前変更</button>
-         <button class="miniBtn danger" data-delete-cat="${g.cat.id}">項目を削除</button>`
-      : `<span class="name">未分類</span>`;
+    const head = `<span class="name">${g.cat ? esc(g.cat.name) : "未分類"}</span>`;
     html += `<div class="ruleCatHead">${head}</div>`;
     html += g.items.length
       ? `<div class="listGrid">${g.items.map(c=>cardHTML(c,{noMove:true})).join("")}</div>`
       : `<div class="empty">この項目のルールはまだありません</div>`;
   }
-  html += `<h3>ルールの項目を追加</h3>
-    <div class="inlineForm">
-      <input id="newCatName" placeholder="項目名（例：接客・設備・予約）">
-      <button class="primaryBtn" id="addCatBtn">追加</button>
-    </div></div>`;
+  html += `</div>`;
   return html;
 }
 function aiPreviewHTML(){
@@ -1887,10 +1931,14 @@ function foldSection(key, title, count, body){
 }
 function renderRecurring(){
   const recs = state.recurring;
-  let html = `<div class="panel"><h2>月間表（定例 ${recs.length}件）</h2>
-    <div class="fixedNote">当日の0:05ごろ、宛先「全員」の引き継ぎとしてボードの「追加分」へ自動で出ます（誰も開いていなくても出ます。開いたときにも補完されます）。</div>
+  return `<div class="panel"><h2>月間表（定例 ${recs.length}件）</h2>
+    <div class="fixedNote">当日の0:05ごろ、宛先「全員」の引き継ぎとしてボードの「追加分」へ自動で出ます（誰も開いていなくても出ます。開いたときにも補完されます）。定例・宛先・区分の管理は「設定」タブにあります。</div>
     <div style="height:10px"></div>
-    ${renderCalendar()}`;
+    ${renderCalendar()}</div>`;
+}
+/* 管理系セクション本体（v3.2〜設定タブへ移動。基本畳み） */
+function recurringListBody(){
+  const recs = state.recurring;
   let recBody = recs.length ? recs.map(r=>`<div class="recRow">
       <div class="grow">
         <span class="when">${esc(recurringWhen(r))}</span>
@@ -1904,8 +1952,9 @@ function renderRecurring(){
     </div>`).join("")
     : `<div class="empty">定例はまだありません</div>`;
   recBody += `<div class="inlineForm"><button class="primaryBtn" id="addRecBtn">＋ 定例を追加</button></div>`;
-  html += foldSection("recurring", "定例の一覧", recs.length, recBody);
-
+  return recBody;
+}
+function destinationsBody(){
   let destBody = `<div class="fixedNote">≡ を掴んでドラッグすると並び替えできます。宛先チップと入力フォームの表示順に反映されます。</div>
     <div style="height:8px"></div>`;
   destBody += `<div class="destList" id="destList">` + state.destinations.map(d=>`<div class="destRow" data-dest-row="${d.id}">
@@ -1919,8 +1968,9 @@ function renderRecurring(){
       <button class="primaryBtn" id="addDestBtn">追加</button>
     </div>
     <div class="fixedNote" style="margin-top:6px">宛先を削除しても、既にあるカードの宛先表示は残ります。</div>`;
-  html += foldSection("destinations", "宛先の管理", state.destinations.length, destBody);
-
+  return destBody;
+}
+function categoriesBody(){
   let catBody = `<div class="fixedNote">カード・定例の区分プルダウンの選択肢です。全スタッフで共有されます。
     ≡ を掴んでドラッグすると並び替えできます。名前を変えたら「保存」を押してください。
     区分を改名・削除しても、既にあるカード・定例の区分表示はそのまま残ります（新しい入力から反映されます）。</div>
@@ -1937,11 +1987,24 @@ function renderRecurring(){
       <input id="newCatOptName" placeholder="新しい区分（例：接客・その他）">
       <button class="primaryBtn" id="addCatOptBtn">追加</button>
     </div>`;
-  html += foldSection("categories", "区分の管理", state.categories.length, catBody);
-  html += `</div>`;
-  return html;
+  return catBody;
 }
-function renderHistory(){
+function ruleCategoriesBody(){
+  let body = `<div class="fixedNote">ルール一覧の項目（分類）です。項目を削除すると、中のルールは未分類に戻ります。</div>
+    <div style="height:8px"></div>`;
+  body += state.ruleCategories.length ? state.ruleCategories.map(cat=>`<div class="destRow">
+      <span class="grow">${esc(cat.name)}</span>
+      <button class="miniBtn" data-rename-cat="${cat.id}">名前変更</button>
+      <button class="miniBtn danger" data-delete-cat="${cat.id}">項目を削除</button>
+    </div>`).join("")
+    : `<div class="empty">項目はまだありません</div>`;
+  body += `<div class="inlineForm">
+      <input id="newCatName" placeholder="項目名（例：接客・設備・予約）">
+      <button class="primaryBtn" id="addCatBtn">追加</button>
+    </div>`;
+  return body;
+}
+function historyBody(){
   const list = state.history;
   let backup;
   if(state.snapshotsUnavailable){
@@ -1957,14 +2020,25 @@ function renderHistory(){
       <button class="miniBtn danger" data-snap-restore="${sn.id}">この時点に戻す</button>
     </div>`).join("");
   }
-  return `<div class="panel"><h2>変更履歴</h2>
-    <div class="fixedNote" style="margin-bottom:8px">履歴は3日で自動削除されます。完了した引継ぎも、完了から3日でアーカイブに入ります（検索では見つかります）。</div>
+  return `<div class="fixedNote" style="margin-bottom:8px">履歴は3日で自動削除されます。完了した引継ぎも、完了から3日でアーカイブに入ります（検索では見つかります）。</div>
     ${list.length ? list.map(h=>`<div class="histRow"><time>${fmtDateTime(h.created_at)}</time>${esc(h.summary)}</div>`).join("")
                    : `<div class="empty">履歴はまだありません</div>`}
     <h3>自動バックアップ一覧</h3>
     <div class="fixedNote">毎日、最初に開いたときに1回保存します（直近30日分）。戻す前に現状も保存します。</div>
     <div style="height:8px"></div>
     ${backup}
+  `;
+}
+function renderSettings(){
+  return `<div class="panel"><h2>設定</h2>
+    ${foldSection("recurring", "定例の一覧", state.recurring.length, recurringListBody())}
+    ${foldSection("destinations", "宛先の管理", state.destinations.length, destinationsBody())}
+    ${foldSection("categories", "区分の管理", state.categories.length, categoriesBody())}
+    ${foldSection("ruleCategories", "ルールの項目管理", state.ruleCategories.length, ruleCategoriesBody())}
+    ${foldSection("history", "変更履歴", state.history.length, historyBody())}
+    <div class="inlineForm" style="margin-top:18px">
+      <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
+    </div>
   </div>`;
 }
 function renderSearch(){
@@ -1984,7 +2058,7 @@ function updateHistoryBadge(){
   const unread = state.history.filter(h=>h.created_at > seen).length;
   const b = $("historyBadge");
   b.textContent = unread > 99 ? "99+" : String(unread);
-  b.classList.toggle("show", unread>0 && state.tab!=="history");
+  b.classList.toggle("show", unread>0 && !(state.tab==="settings" && openSections.history));
 }
 /* ---------- 定型文チップ・管理 ---------- */
 let templateChipsSig = "";
@@ -2538,10 +2612,11 @@ function render(){
   else if(state.tab==="rules") area.innerHTML = renderRules();
   else if(state.tab==="recurring") area.innerHTML = renderRecurring();
   else if(state.tab==="staff") area.innerHTML = renderStaff();
-  else if(state.tab==="history"){
-    if(!state.snapshotsLoaded && !snapshotsLoading) loadSnapshotList().then(()=>{ if(state.tab==="history") render(); });
-    area.innerHTML = renderHistory();
-    if(state.history.length) store.set("handover-history-seen", state.history[0].created_at);
+  else if(state.tab==="settings"){
+    if(!state.snapshotsLoaded && !snapshotsLoading) loadSnapshotList().then(()=>{ if(state.tab==="settings") render(); });
+    area.innerHTML = renderSettings();
+    if(openSections.history && state.history.length)
+      store.set("handover-history-seen", state.history[0].created_at);
   }
   updateHistoryBadge();
   updateSelectBar();
@@ -2734,6 +2809,8 @@ function bindMainEvents(){
       if(id) moveCard(id, col.dataset.col);
     };
   });
+  const settingsLogout = $("settingsLogoutBtn");
+  if(settingsLogout) settingsLogout.onclick = doLogout;
   // ルール項目
   const addCat = $("addCatBtn");
   if(addCat) addCat.onclick = async ()=>{
@@ -2781,6 +2858,10 @@ function bindMainEvents(){
     btn.onclick = ()=>{
       const key = btn.dataset.foldToggle;
       openSections[key] = !openSections[key];
+      if(key==="history" && openSections.history && state.history.length){
+        store.set("handover-history-seen", state.history[0].created_at);
+        updateHistoryBadge();
+      }
       if(key==="donePrevious"){ render(); return; }
       btn.setAttribute("aria-expanded", String(openSections[key]));
       const body = area.querySelector(`[data-fold-body="${key}"]`);
@@ -3718,7 +3799,7 @@ async function restoreSnapshot(id){
     snapshotCheckedOn = todayJST();
     await reloadAll(true);
     await addHistory("復元", `${sn.taken_on.replaceAll("-","/")} のバックアップに戻しました`);
-    state.tab = "history"; render();
+    state.tab = "settings"; openSections.history = true; render();
     toast("バックアップに戻しました");
   }catch(e){
     console.error(e);
@@ -3822,7 +3903,6 @@ async function doLogout(){
 function bindStaticEvents(){
   $("loginBtn").onclick = doLogin;
   $("loginPassword").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
-  $("logoutBtn").onclick = doLogout;
   $("reloadBtn").onclick = ()=>reloadAll(false);
   $("searchToggle").onclick = ()=>{
     const open = document.body.classList.toggle("searchOpen");
@@ -3852,6 +3932,10 @@ function bindStaticEvents(){
       if(state.tab==="recurring" && !state.archivedLoaded) loadArchivedCards().then(()=>{ if(state.tab==="recurring") render(); });
       if(state.tab==="done") refreshArchivedCount();
     };
+  });
+  $("catFilter").addEventListener("change", e=>{
+    state.catFilter = e.target.value; render();
+    if(state.tab==="done") refreshArchivedCount();
   });
   $("destChips").addEventListener("click", e=>{
     const chip = e.target.closest("[data-dest]");

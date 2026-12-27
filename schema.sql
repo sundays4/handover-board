@@ -539,3 +539,31 @@ begin
 exception when others then
   raise notice 'realtime publication への区分追加をスキップしました: %', sqlerrm;
 end $$;
+
+-- ============================================================
+-- v3.2 追加分（2026-12-27）：permission denied 対策
+-- 全 handover_* テーブルの GRANT / RLS を冪等に張り直す。
+-- セッション切れ（anon扱い）でも同じエラーになるため、アプリ側でも
+-- 再ログイン案内を表示する（v3.2）。既存データには触れない。
+-- ============================================================
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'handover_cards','handover_destinations','handover_rule_categories',
+    'handover_recurring','handover_history','handover_snapshots',
+    'handover_templates','handover_staff','handover_categories'
+  ] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+      execute format('drop policy if exists "authenticated all" on public.%I', t);
+      execute format(
+        'create policy "authenticated all" on public.%I for all to authenticated using (true) with check (true)', t);
+      execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    end if;
+  end loop;
+end $$;
+
+-- PostgREST のスキーマキャッシュを再読み込み
+notify pgrst, 'reload schema';
