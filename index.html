@@ -533,7 +533,6 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="board" data-icon="▦">ボード</button>
     <button class="tab" data-tab="done" data-icon="✓">完了</button>
-    <button class="tab" data-tab="rules" data-icon="☰">ルール</button>
     <button class="tab" data-tab="recurring" data-icon="▤">月間表</button>
     <button class="tab" data-tab="staff" data-icon="人">スタッフ</button>
     <button class="tab" data-tab="settings" data-icon="⚙">設定<span class="badge" id="historyBadge"></span></button>
@@ -542,7 +541,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.3（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.4（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -778,7 +777,7 @@ let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
 /* 折りたたみセクション開閉（v2.8〜月間表の管理、v2.9〜完了の以前分）。
    基本は畳み、開いた状態はタブ移動・再描画でも保持する
    （セッション内のみ、端末保存はしない） */
-const openSections = {recurring:false, destinations:false, categories:false, ruleCategories:false, history:false, donePrevious:false};
+const openSections = {recurring:false, destinations:false, categories:false, rules:false, history:false, donePrevious:false};
 const photoUrlCache = {};    // Storageパス -> {url, at}（50分で再取得）      // 編集中カード（新規は null）
 let editingPhotos = [];      // 編集中の写真 data URL 配列
 let editingExtraUrls = [];   // 旧データの4件目以降URL（編集保存でも失わないよう保持）
@@ -788,6 +787,17 @@ let editingRec = null;
 /* ---------- 小道具 ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* 区分・宛先の比較用正規化：前後/全角空白・連続空白・全角半角のゆれで
+   フィルタから漏れないようにする（表示・保存値そのものは変えない） */
+const normText = v => String(v ?? "").normalize("NFKC").trim().replace(/\s+/g, " ");
+function matchesDestFilter(c){
+  return state.destFilter==="すべて" || normText(c.destination)===normText(state.destFilter);
+}
+function matchesCatFilter(c){
+  if(!state.catFilter) return true;
+  const cat = normText(c.category);
+  return state.catFilter==="__none__" ? !cat : cat===normText(state.catFilter);
+}
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
     const r = Math.random()*16|0; return (c==="x"?r:(r&0x3|0x8)).toString(16);
@@ -1136,7 +1146,14 @@ function sortCategories(list){
   return [...list].sort((a,b)=>((a.sort_order||0)-(b.sort_order||0)) ||
     String(a.created_at||"").localeCompare(String(b.created_at||"")));
 }
-function categoryNames(){ return sortCategories(state.categories).map(x=>x.name); }
+function categoryNames(){
+  const seen = new Set(), out = [];
+  for(const x of sortCategories(state.categories)){
+    const n = normText(x.name);
+    if(n && !seen.has(n)){ seen.add(n); out.push(n); }
+  }
+  return out;
+}
 function loadFallbackCategories(){
   try{
     const raw = store.get(CATEGORIES_FALLBACK_KEY);
@@ -1207,14 +1224,7 @@ async function dbLoadAll(){
   // アーカイブ件数だけは軽い count 取得で表示を維持する（宛先絞り込みにも合わせる）
   let archivedCountQuery = Promise.resolve({count:null,error:null});
   if(!includeArchived){
-    let cq = sb.from(TABLES.cards).select("id",{count:"exact",head:true})
-      .eq("status","done").lt("updated_at",archiveCutoff);
-    if(state.destFilter!=="すべて") cq = cq.eq("destination",state.destFilter);
-    if(state.catFilter==="__none__") cq = cq.eq("category","");
-    else if(state.catFilter) cq = cq.eq("category",state.catFilter);
-    if(state.catFilter==="__none__") cq = cq.eq("category","");
-    else if(state.catFilter) cq = cq.eq("category",state.catFilter);
-    archivedCountQuery = cq;
+    archivedCountQuery = fetchArchivedCount();
   }
   const [cards,dests,cats,recs,hist,archCnt] = await Promise.all([
     Promise.resolve(cardsRes),
@@ -1388,15 +1398,21 @@ async function loadArchivedCards(){
     endMiniLoading();
   }
 }
+/* アーカイブ件数は宛先・区分フィルタに合わせて数える。
+   DB側の完全一致では空白等の表記ゆれ・null区分を拾えないため、
+   区分・宛先の2列だけ取得して画面側で正規化して数える */
+async function fetchArchivedCount(){
+  const cutoff = new Date(Date.now() - DONE_ARCHIVE_MS).toISOString();
+  const {data,error} = await sb.from(TABLES.cards).select("category,destination")
+    .eq("status","done").lt("updated_at",cutoff);
+  if(error) return {count:null, error};
+  return {count:(data||[]).filter(c=>matchesDestFilter(c) && matchesCatFilter(c)).length, error:null};
+}
 async function refreshArchivedCount(){
   if(demoMode || !sb || state.archivedLoaded) return;
   beginMiniLoading();
   try{
-    const cutoff = new Date(Date.now() - DONE_ARCHIVE_MS).toISOString();
-    let cq = sb.from(TABLES.cards).select("id",{count:"exact",head:true})
-      .eq("status","done").lt("updated_at",cutoff);
-    if(state.destFilter!=="すべて") cq = cq.eq("destination",state.destFilter);
-    const {count,error} = await cq;
+    const {count,error} = await fetchArchivedCount();
     if(!error && typeof count==="number"){ state.archivedCount = count; render(); }
   }catch(e){ /* 件数表示だけなので失敗しても止めない */ }
   finally{ endMiniLoading(); }
@@ -1516,11 +1532,16 @@ async function generateRecurringCards(){
 /* ============================================================
    描画
    ============================================================ */
-function destNames(){ return state.destinations.map(d=>d.name); }
+function destNames(){
+  const seen = new Set(), out = [];
+  for(const d of state.destinations){
+    const n = normText(d.name);
+    if(n && !seen.has(n)){ seen.add(n); out.push(n); }
+  }
+  return out;
+}
 function visibleCards(list){
-  return list.filter(c=>
-    (state.destFilter==="すべて" || c.destination===state.destFilter) &&
-    (!state.catFilter || (state.catFilter==="__none__" ? !c.category : c.category===state.catFilter)));
+  return list.filter(c=>matchesDestFilter(c) && matchesCatFilter(c));
 }
 function deadlineState(c){
   if(!c.deadline || c.status==="done" || c.status==="rule") return "";
@@ -1740,17 +1761,21 @@ function renderDestChips(){
   const open = state.cards.filter(c=>["new","todo","doing"].includes(c.status));
   const countFor = n => n==="すべて" ? open.length
     : n==="ルール" ? state.cards.filter(c=>c.status==="rule").length
-    : open.filter(c=>c.destination===n).length;
+    : open.filter(c=>normText(c.destination)===normText(n)).length;
   $("destChips").innerHTML = names.map(n=>{
     const cnt = countFor(n);
     const badge = cnt>0 ? `<span class="chipBadge">${cnt>99?"99+":cnt}</span>` : "";
-    return `<button class="chip${state.destFilter===n?" active":""}" data-dest="${esc(n)}">${esc(n)}${badge}</button>`;
+    return `<button class="chip${normText(state.destFilter)===normText(n)?" active":""}" data-dest="${esc(n)}">${esc(n)}${badge}</button>`;
   }).join("");
   const showFilter = (state.tab==="board"||state.tab==="done") && !state.search;
   $("filterBar").style.display = showFilter ? "flex" : "none";
   if(showFilter){
+    if(state.catFilter && state.catFilter!=="__none__") state.catFilter = normText(state.catFilter);
     const names2 = [...categoryNames()];
-    for(const c of state.cards) if(c.category && !names2.includes(c.category)) names2.push(c.category);
+    for(const c of state.cards){
+      const n = normText(c.category);
+      if(n && !names2.includes(n)) names2.push(n);
+    }
     if(state.catFilter && state.catFilter!=="__none__" && !names2.includes(state.catFilter)) names2.push(state.catFilter);
     $("catFilter").innerHTML = `<option value="">すべて区分</option>` +
       names2.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("") +
@@ -1805,11 +1830,11 @@ function renderDone(){
     </section>
   </div>`;
 }
-function renderRules(){
+function rulesBody(){
   const rules = state.cards.filter(c=>c.status==="rule");
-  let html = `<div class="panel"><h2>ルール一覧（${rules.length}件）</h2>
-    <div class="fixedNote">宛先「ルール」で投稿すると、ここに蓄積されます。右下の＋からも追加できます。</div>
+  let html = `<div class="fixedNote">宛先「ルール」で投稿すると、ここに蓄積されます。</div>
     <div class="inlineForm">
+      <button class="primaryBtn" id="addRuleBtn">＋ ルールを追加</button>
       <button class="primaryBtn" id="aiSummarizeBtn" ${rules.length?"":"disabled"}>AIで整理</button>
       <span class="fixedNote">Geminiがカテゴリ分け・重複統合の案を作ります。承認するまで元のルールは変わりません。</span>
     </div>
@@ -1824,7 +1849,8 @@ function renderRules(){
       ? `<div class="listGrid">${g.items.map(c=>cardHTML(c,{noMove:true})).join("")}</div>`
       : `<div class="empty">この項目のルールはまだありません</div>`;
   }
-  html += `</div>`;
+  html += `<h3 style="margin-top:18px">ルールの項目管理（${state.ruleCategories.length}件）</h3>`
+    + ruleCategoriesBody();
   return html;
 }
 function aiPreviewHTML(){
@@ -2101,7 +2127,7 @@ function renderSettings(){
     ${foldSection("recurring", "定例の一覧", state.recurring.length, recurringListBody())}
     ${foldSection("destinations", "宛先の管理", state.destinations.length, destinationsBody())}
     ${foldSection("categories", "区分の管理", state.categories.length, categoriesBody())}
-    ${foldSection("ruleCategories", "ルールの項目管理", state.ruleCategories.length, ruleCategoriesBody())}
+    ${foldSection("rules", "ルール", state.cards.filter(c=>c.status==="rule").length, rulesBody())}
     ${foldSection("history", "変更履歴", state.history.length, historyBody())}
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
@@ -2529,7 +2555,7 @@ function syncDemoCategories(){
   demoDB.categories = [...state.categories]; demoSave(demoDB);
 }
 function addCategory(){
-  const name = $("newCatOptName").value.trim();
+  const name = normText($("newCatOptName").value);
   if(!name){ toast("区分名を入れてください"); return; }
   if(categoryNames().includes(name)){ toast("同じ区分が既にあります"); return; }
   const now = new Date().toISOString();
@@ -2553,12 +2579,12 @@ function addCategory(){
 }
 function renameCategory(id){
   const input = document.querySelector(`[data-cat-input="${id}"]`);
-  const name = input ? input.value.trim() : "";
+  const name = input ? normText(input.value) : "";
   const before = state.categories.find(x=>x.id===id);
   if(!before) return;
   if(!name){ toast("区分名を入れてください"); return; }
   if(name===before.name){ toast("変更はありません"); return; }
-  if(state.categories.some(x=>x.id!==id && x.name===name)){ toast("同じ区分が既にあります"); return; }
+  if(state.categories.some(x=>x.id!==id && normText(x.name)===name)){ toast("同じ区分が既にあります"); return; }
   const oldName = before.name;
   before.name = name; before.updated_at = new Date().toISOString();
   render(); toast("区分名を変更しました（既存カードの表示はそのままです）");
@@ -2633,6 +2659,7 @@ function reorderCategories(from, to){
 /* 区分プルダウンを現在の選択肢で作り直す。一覧に無い既存値はそのまま選べる形で残す */
 function fillCategorySelect(sel, selected){
   if(!sel) return;
+  selected = normText(selected);
   const names = categoryNames();
   const extra = selected && !names.includes(selected) ? [selected] : [];
   sel.innerHTML = `<option value="">（区分なし）</option>` +
@@ -2676,7 +2703,6 @@ function render(){
   if(state.search) area.innerHTML = renderSearch();
   else if(state.tab==="board") area.innerHTML = renderBoard();
   else if(state.tab==="done") area.innerHTML = renderDone();
-  else if(state.tab==="rules") area.innerHTML = renderRules();
   else if(state.tab==="recurring") area.innerHTML = renderRecurring();
   else if(state.tab==="staff") area.innerHTML = renderStaff();
   else if(state.tab==="settings"){
@@ -2878,6 +2904,8 @@ function bindMainEvents(){
   });
   const settingsLogout = $("settingsLogoutBtn");
   if(settingsLogout) settingsLogout.onclick = doLogout;
+  const addRule = $("addRuleBtn");
+  if(addRule) addRule.onclick = ()=>openCardModal(null, "ルール");
   // ルール項目
   const addCat = $("addCatBtn");
   if(addCat) addCat.onclick = async ()=>{
@@ -3464,19 +3492,27 @@ async function removeStoragePhotos(photos){
   try{ await sb.storage.from("handover-photos").remove(paths); }
   catch(e){ console.error("写真削除失敗", e); }
 }
+/* 保存したカードが宛先・区分フィルタで隠れて「反映されない」ように見えるのを防ぐ。
+   隠れる場合は絞り込みを外して表示する（trueを返す） */
+function ensureSavedCardVisible(row){
+  if(!row || row.status==="rule") return false;
+  if(matchesDestFilter(row) && matchesCatFilter(row)) return false;
+  state.destFilter = "すべて"; state.catFilter = "";
+  return true;
+}
 async function saveCard(){
   const content = $("fContent").value.trim();
   if(!content){ toast("内容を入れてください"); $("fContent").focus(); return; }
   const parsedUrls = readUrlRows("f", editingExtraUrls);
   if(parsedUrls.error){ toast(parsedUrls.error);
     if(parsedUrls.badIndex>=0) $("fUrl"+(parsedUrls.badIndex+1)).focus(); return; }
-  const destination = $("fDestination").value;
+  const destination = normText($("fDestination").value);
   const author = authorValue();
   if(author) store.set("handover-author", author);
   const isRule = destination==="ルール";
   const patch = {
     content, destination,
-    category: $("fCategory").value,
+    category: normText($("fCategory").value),
     author, assignee: $("fAssignee").value.trim(),
     deadline: $("fDeadline").value || null,
     priority: getSeg("fPrioritySeg","p") || "normal",
@@ -3501,7 +3537,7 @@ async function saveCard(){
       await addHistory(photoChanged?"写真":"編集",
         `${isRule?"ルール":"引き継ぎ"}「${content.slice(0,30)}」を${photoChanged?"写真変更":"編集"}しました（${author||"記入者不明"}）`,
         editingCard.id);
-      toast("保存しました");
+      toast(ensureSavedCardVisible(r.row) ? "保存しました（絞り込みを外して表示）" : "保存しました");
     }else{
       const now = new Date().toISOString();
       const row = await dbInsertWithUrls("cards", {
@@ -3513,8 +3549,11 @@ async function saveCard(){
       await addHistory("追加",
         `${isRule?"ルール":"引き継ぎ"}「${content.slice(0,30)}」を追加しました（宛先：${destination}／${author||"記入者不明"}）`,
         row.id);
-      toast(isRule ? "ルールに追加しました" : "追加分に入れました");
-      if(isRule) state.tab = "rules"; else if(state.tab!=="board") state.tab = "board";
+      const filterReset = ensureSavedCardVisible(row);
+      toast(isRule ? "ルールに追加しました"
+        : filterReset ? "追加分に入れました（絞り込みを外して表示）" : "追加分に入れました");
+      if(isRule){ state.tab = "settings"; openSections.rules = true; }
+      else if(state.tab!=="board") state.tab = "board";
     }
     closeCardModal(); render();
   }catch(e){ console.error(e); toast("保存に失敗しました：" + (e.message||e)); }
@@ -3633,7 +3672,7 @@ async function saveRec(){
     if(parsedUrls.badIndex>=0) $("rUrl"+(parsedUrls.badIndex+1)).focus(); return; }
   const recurrence = getSeg("rRecurrenceSeg","r");
   const patch = {
-    content, category:$("rCategory").value, assignee:$("rAssignee").value.trim(),
+    content, category:normText($("rCategory").value), assignee:$("rAssignee").value.trim(),
     recurrence,
     weekday: recurrence==="weekly" ? Number($("rWeekday").value) : null,
     day_of_month: recurrence==="monthly" ? Math.min(31,Math.max(1,Number($("rDayOfMonth").value)||1)) : null,
@@ -4004,7 +4043,8 @@ function bindStaticEvents(){
     };
   });
   $("catFilter").addEventListener("change", e=>{
-    state.catFilter = e.target.value; render();
+    state.catFilter = e.target.value==="__none__" ? "__none__" : normText(e.target.value);
+    render();
     if(state.tab==="done") refreshArchivedCount();
   });
   $("destChips").addEventListener("click", e=>{
@@ -4024,7 +4064,7 @@ function bindStaticEvents(){
       }else render();
     }, 180);
   });
-  $("addBtn").onclick = ()=>openCardModal(null, state.tab==="rules" ? "ルール" : null);
+  $("addBtn").onclick = ()=>openCardModal(null, null);
   $("mailAddBtn").onclick = openMailModal;
   $("mailDraftBtn").onclick = makeMailDraft;
   $("mailCancelBtn").onclick = ()=>requestCloseModal("mailModalBack");
