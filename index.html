@@ -336,6 +336,19 @@ body.hasSelection #mailAddBtn{bottom:calc(152px + env(safe-area-inset-bottom))}
   border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
 .aiRule input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent)}
 .aiRule .src{font-size:11.5px;color:var(--muted)}
+/* 内容入力のAI要約（v3.7〜） */
+.aiContentRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.aiContentBtn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:980px;
+  background:rgba(0,113,227,.08);color:var(--accent);font-size:13px;font-weight:700;
+  border:1px solid rgba(0,113,227,.22);touch-action:manipulation}
+.aiContentBtn:disabled{opacity:.55}
+.aiContentBtn.undo{background:rgba(120,120,128,.10);color:var(--muted);border-color:var(--line)}
+#aiContentPreview{margin-top:8px}
+#aiContentPreview .aiBox{margin-top:0}
+.aiSummaryText{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid var(--line);
+  border-radius:10px;padding:10px 12px;font-size:14.5px;line-height:1.55}
+.aiSummaryError{color:var(--red);font-weight:600;line-height:1.55}
+.aiLoadingRow{display:flex;align-items:center;gap:9px;font-weight:600;color:var(--muted)}
 .calDue{display:inline-block;font-size:10px;font-weight:700;background:var(--red);color:#fff;
   border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .calDue.doneOnly{background:rgba(120,120,128,.55)}
@@ -541,7 +554,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.6（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.7（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -585,6 +598,11 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div class="modal" role="dialog" aria-modal="true">
     <h2 id="cardModalTitle">引き継ぎを追加</h2>
     <div class="field"><label>内容 *</label><textarea id="fContent" placeholder="引き継ぎ内容"></textarea>
+      <div class="aiContentRow">
+        <button type="button" class="aiContentBtn" id="aiContentSummaryBtn">AIで要約</button>
+        <button type="button" class="aiContentBtn undo" id="aiContentUndoBtn" style="display:none">要約前に戻す</button>
+      </div>
+      <div id="aiContentPreview" aria-live="polite"></div>
       <div class="templates" id="templateChips"></div></div>
     <div class="twoCol">
       <div class="field"><label>宛先</label><select id="fDestination"></select></div>
@@ -773,6 +791,7 @@ let state = {
 let editingCard = null;
 const selectedCards = new Set(); // 印刷用チェック選択（再描画・画面遷移でも保持）
 let aiPreview = null;        // AI整理の提案（承認前）
+let aiContentSummary = null; // 内容AI要約 {loading, original, summary, error, undoOriginal, appliedSummary}
 let calCursor = null;        // カレンダー表示月 {y,m}
 let calSelected = null;      // カレンダー選択日 YYYY-MM-DD
 /* 折りたたみセクション開閉（v2.8〜月間表の管理、v2.9〜完了の以前分）。
@@ -3468,12 +3487,111 @@ function renderPhotoEdit(){
   if(add) add.onclick = ()=>$("photoInput").click();
   resolvePhotoUrls();
 }
+/* ---------- 内容入力のAI要約（v3.7〜） ----------
+   要約案は承認するまで内容欄へ入れない。反映後も要約前へ戻せる */
+function renderAiContentSummary(){
+  const btn = $("aiContentSummaryBtn"), undo = $("aiContentUndoBtn"), box = $("aiContentPreview");
+  if(!btn || !undo || !box) return;
+  const st = aiContentSummary;
+  btn.disabled = !!(st && st.loading);
+  btn.innerHTML = st && st.loading
+    ? `<span class="spinner small" aria-hidden="true"></span>AIが要約中…`
+    : "AIで要約";
+  undo.style.display = st && st.undoOriginal != null ? "inline-flex" : "none";
+  if(!st){ box.innerHTML = ""; return; }
+  if(st.loading){
+    box.innerHTML = `<div class="aiBox"><div class="aiLoadingRow"><span class="spinner small" aria-hidden="true"></span>AIが要約しています…</div></div>`;
+  }else if(st.error){
+    box.innerHTML = `<div class="aiBox"><h3>AIで要約</h3><div class="aiSummaryError">${esc(st.error)}</div>
+      <div class="inlineForm"><button type="button" class="cancelBtn" id="aiContentCloseBtn">閉じる</button></div></div>`;
+  }else if(st.summary){
+    box.innerHTML = `<div class="aiBox"><h3>AI要約案</h3>
+      <div class="fixedNote">内容を確認して、よければ反映してください。反映後も「要約前に戻す」で戻せます。</div>
+      <div class="aiSummaryText">${esc(st.summary)}</div>
+      <div class="inlineForm">
+        <button type="button" class="primaryBtn" id="aiContentApplyBtn">この要約を反映</button>
+        <button type="button" class="cancelBtn" id="aiContentCloseBtn">やめる</button>
+      </div></div>`;
+  }else{
+    box.innerHTML = "";
+  }
+  const apply = $("aiContentApplyBtn");
+  if(apply) apply.onclick = applyAiContentSummary;
+  const close = $("aiContentCloseBtn");
+  if(close) close.onclick = ()=>{ aiContentSummary = aiContentSummary && aiContentSummary.undoOriginal != null
+    ? {undoOriginal:aiContentSummary.undoOriginal, appliedSummary:aiContentSummary.appliedSummary} : null;
+    renderAiContentSummary(); };
+}
+function resetAiContentSummary(){
+  aiContentSummary = null;
+  renderAiContentSummary();
+}
+async function runAiContentSummary(){
+  if(aiContentSummary && aiContentSummary.loading) return;
+  const original = $("fContent").value;
+  if(!original.trim()){
+    toast("要約する内容を入れてください");
+    $("fContent").focus();
+    return;
+  }
+  const keepUndo = aiContentSummary && aiContentSummary.undoOriginal != null
+    ? {undoOriginal:aiContentSummary.undoOriginal, appliedSummary:aiContentSummary.appliedSummary} : {};
+  if(demoMode || !sb){
+    aiContentSummary = {...keepUndo, error:"デモモードではAI要約は使えません（本番のSupabase接続が必要です）。原文はそのまま残っています。"};
+    renderAiContentSummary();
+    return;
+  }
+  aiContentSummary = {...keepUndo, loading:true, original};
+  renderAiContentSummary();
+  try{
+    const {data,error} = await sb.functions.invoke("summarize-rules", {
+      body:{mode:"summarize", content:original}
+    });
+    if(error) throw error;
+    const summary = data && typeof data.summary === "string" ? data.summary.trim() : "";
+    if(!summary) throw new Error("bad response");
+    // 要約中に原文が変わっていたら、古い案で上書きしない
+    if($("fContent").value !== original){
+      aiContentSummary = {...keepUndo, error:"要約中に内容が変わったため、要約案は反映しませんでした。もう一度「AIで要約」を押してください。"};
+    }else{
+      aiContentSummary = {...keepUndo, original, summary};
+    }
+  }catch(e){
+    console.error(e);
+    aiContentSummary = {...keepUndo, error:"AI要約に失敗しました。Edge Function「summarize-rules」の再デプロイとGEMINI_API_KEY設定を確認してください。原文はそのまま残っています。"};
+  }
+  renderAiContentSummary();
+}
+function applyAiContentSummary(){
+  const st = aiContentSummary;
+  if(!st || !st.summary) return;
+  if($("fContent").value !== st.original){
+    aiContentSummary = {error:"内容が変わっているため、要約案は反映しませんでした。もう一度「AIで要約」を押してください。"};
+    renderAiContentSummary();
+    return;
+  }
+  $("fContent").value = st.summary;
+  aiContentSummary = {undoOriginal:st.original, appliedSummary:st.summary};
+  renderAiContentSummary();
+  $("fContent").focus();
+  toast("AI要約を反映しました");
+}
+function undoAiContentSummary(){
+  const st = aiContentSummary;
+  if(!st || st.undoOriginal == null) return;
+  $("fContent").value = st.undoOriginal;
+  aiContentSummary = null;
+  renderAiContentSummary();
+  $("fContent").focus();
+  toast("要約前の内容に戻しました");
+}
 function openCardModal(card, presetDest, presetDeadline, presetAssignee){
   editingCard = card || null;
   editingPhotos = card ? [...(card.photos||[])] : [];
   $("cardModalTitle").textContent = card
     ? (card.status==="rule" ? "ルールを編集" : "引き継ぎを編集")
     : (presetDest==="ルール" ? "ルールを追加" : "引き継ぎを追加");
+  resetAiContentSummary();
   $("fContent").value = card ? displayContent(card) : "";
   editingExtraUrls = setUrlRows("f", card);
   fillCategorySelect($("fCategory"), card ? (card.category||"") : "");
@@ -3492,7 +3610,7 @@ function openCardModal(card, presetDest, presetDeadline, presetAssignee){
   snapshotForm("cardModalBack");
   setTimeout(()=>$("fContent").focus(), 60);
 }
-function closeCardModal(){ $("cardModalBack").classList.remove("show"); editingCard=null; }
+function closeCardModal(){ $("cardModalBack").classList.remove("show"); editingCard=null; resetAiContentSummary(); }
 
 function dataUrlToBlob(dataUrl){
   const [head,b64] = dataUrl.split(",");
@@ -4201,6 +4319,16 @@ function bindStaticEvents(){
   });
   $("photoInput").addEventListener("change", e=>{
     onPhotoFiles([...e.target.files]); e.target.value = "";
+  });
+  $("aiContentSummaryBtn").onclick = runAiContentSummary;
+  $("aiContentUndoBtn").onclick = undoAiContentSummary;
+  $("fContent").addEventListener("input", ()=>{
+    // 反映後に手で直したら「要約前に戻す」で編集まで消さないよう取り消し導線を外す
+    if(aiContentSummary && aiContentSummary.undoOriginal != null
+       && $("fContent").value !== aiContentSummary.appliedSummary){
+      aiContentSummary = null;
+      renderAiContentSummary();
+    }
   });
   $("cardSaveBtn").onclick = saveCard;
   $("cardCancelBtn").onclick = ()=>requestCloseModal("cardModalBack");
