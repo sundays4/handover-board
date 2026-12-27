@@ -148,7 +148,8 @@ nav.tabs::-webkit-scrollbar{display:none}
 .field .urlHelp{font-size:12px;color:var(--muted);margin-top:4px}
 .field .urlRows{display:grid;gap:8px}
 .field .urlRows input{min-width:0}
-.card .photos{display:flex;gap:6px;margin-top:8px}
+.card .photos{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pdfChip{border:1px solid var(--line);background:var(--surface,#fff);border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
 .card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;background:#eef0f3}
 .moveRow{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;min-width:0;max-width:100%}
 .moveRow button{flex:1 1 0;min-width:0;padding:7px 4px;border-radius:980px;background:rgba(0,113,227,.08);
@@ -559,7 +560,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v4.5（2026-12-28）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v4.6（2026-12-28）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -636,9 +637,9 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
       </div>
       <div class="urlHelp" id="fUrlHelp">http／https のURLだけ保存できます。空欄でも大丈夫です。カードではタップで別タブで開きます。</div>
     </div>
-    <div class="field"><label>写真（最大5枚）</label>
+    <div class="field"><label>写真・PDF（最大5件）</label>
       <div class="photoEdit" id="photoEdit"></div>
-      <input type="file" id="photoInput" accept="image/*" multiple style="display:none">
+      <input type="file" id="photoInput" accept="image/*,application/pdf" multiple style="display:none">
     </div>
     <div class="modalBtns">
       <button type="button" class="deleteBtn" id="cardDeleteBtn" style="display:none">削除</button>
@@ -1636,6 +1637,7 @@ function isTodayDone(c, today){
   return c.status==="done" && completedDateJST(c) === (today || todayJST());
 }
 function isDataPhoto(p){ return typeof p==="string" && p.startsWith("data:"); }
+function isPdf(p){ return typeof p==="string" && (p.startsWith("data:application/pdf") || /\.pdf($|\?)/i.test(p)); }
 function photoSrc(p){
   if(isDataPhoto(p)) return p;
   const e = photoUrlCache[p];
@@ -1676,6 +1678,7 @@ function contentMayOverflow(text){
 }
 function cardHTML(c, opts={}){
   const photos = (c.photos||[]).map((p,i)=>{
+    if(isPdf(p)) return `<button type="button" class="pdfChip" data-pdf-path="${esc(p)}">📄 PDFを開く</button>`;
     const src = photoSrc(p);
     return src
       ? `<img src="${esc(src)}" alt="写真" data-photo-idx="${i}" loading="lazy" decoding="async">`
@@ -1765,7 +1768,7 @@ function printSheetHTML(list){
   const rows = sorted.map(c=>{
     const notes = [
       c.recurring_id ? "定例" : "",
-      (c.photos&&c.photos.length) ? "写真あり" : "",
+      (c.photos&&c.photos.length) ? (c.photos.some(isPdf)?"PDF・写真あり":"写真あり") : "",
       urlsOf(c).length ? `URL${urlsOf(c).length}件` : "",
       STATUS[c.status] ? `状態：${STATUS[c.status]}` : ""
     ].filter(Boolean).join("／");
@@ -2185,7 +2188,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v4.5（2026-12-28）</div>
+    <div class="versionNote" style="display:block">引継ボード v4.6（2026-12-28）</div>
   </div>`;
 }
 function renderSearch(){
@@ -3495,10 +3498,11 @@ function toggleRuleCatField(){
 function renderPhotoEdit(){
   const box = $("photoEdit");
   box.innerHTML = editingPhotos.map((p,i)=>{
+    if(isPdf(p)) return `<span class="ph"><button type="button" class="pdfChip" data-pdf-path="${esc(p)}">📄 PDF</button><button type="button" class="delPh" data-del-ph="${i}" aria-label="PDFを外す">×</button></span>`;
     const src = photoSrc(p);
     return `<span class="ph">${src?`<img src="${esc(src)}" alt="写真" loading="lazy" decoding="async">`:`<img alt="写真" data-photo-path="${esc(p)}" loading="lazy" decoding="async">`}<button type="button" class="delPh" data-del-ph="${i}" aria-label="写真を外す">×</button></span>`;
   }).join("")
-    + (editingPhotos.length<MAX_PHOTOS ? `<button type="button" class="addPhotoBtn" id="addPhotoBtn">＋ 写真<br>（${editingPhotos.length}/${MAX_PHOTOS}）</button>` : "");
+    + (editingPhotos.length<MAX_PHOTOS ? `<button type="button" class="addPhotoBtn" id="addPhotoBtn">＋ 写真・PDF<br>（${editingPhotos.length}/${MAX_PHOTOS}）</button>` : "");
   box.querySelectorAll("[data-del-ph]").forEach(b=>{
     b.onclick = ()=>{ editingPhotos.splice(Number(b.dataset.delPh),1); renderPhotoEdit(); };
   });
@@ -3652,10 +3656,11 @@ async function uploadPhotosToStorage(photos){
   const out = [];
   for(const ph of photos){
     if(!isDataPhoto(ph)){ out.push(ph); continue; }
-    const path = `cards/${uid()}.jpg`;
+    const pdf = isPdf(ph);
+    const path = `cards/${uid()}.${pdf?"pdf":"jpg"}`;
     try{
       const {error} = await sb.storage.from("handover-photos")
-        .upload(path, dataUrlToBlob(ph), {contentType:"image/jpeg", upsert:false});
+        .upload(path, dataUrlToBlob(ph), {contentType:pdf?"application/pdf":"image/jpeg", upsert:false});
       if(error) throw error;
       out.push(path);
     }catch(e){
@@ -3824,12 +3829,28 @@ function compressImage(file){
 }
 async function onPhotoFiles(files){
   for(const file of files){
-    if(editingPhotos.length>=MAX_PHOTOS){ toast(`写真は最大${MAX_PHOTOS}枚までです`); break; }
-    try{ editingPhotos.push(await compressImage(file)); }
-    catch(e){ toast("写真を読み込めませんでした"); }
+    if(editingPhotos.length>=MAX_PHOTOS){ toast(`写真・PDFは最大${MAX_PHOTOS}件までです`); break; }
+    try{
+      if(file.type==="application/pdf" || /\.pdf$/i.test(file.name)){
+        if(file.size>10*1024*1024){ toast("PDFは10MBまでです"); continue; }
+        editingPhotos.push(await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }));
+      }else editingPhotos.push(await compressImage(file));
+    }catch(e){ toast("ファイルを読み込めませんでした"); }
   }
   renderPhotoEdit();
 }
+async function openPdf(path){
+  if(isDataPhoto(path)){ window.open(path,"_blank","noopener"); return; }
+  try{
+    const {data,error} = await sb.storage.from("handover-photos").createSignedUrl(path,3600);
+    if(error) throw error;
+    window.open(data.signedUrl,"_blank","noopener");
+  }catch(e){ toast("PDFを開けませんでした"); }
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-pdf-path]");
+  if(b){ e.stopPropagation(); openPdf(b.dataset.pdfPath); }
+});
 
 /* ---------- 定例フォーム ---------- */
 function toggleRecFields(){
