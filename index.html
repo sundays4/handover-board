@@ -249,6 +249,7 @@ body.hasSelection #mailAddBtn{bottom:calc(152px + env(safe-area-inset-bottom))}
   color:var(--accent);font-size:12px;font-weight:600}
 .modalBtns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;position:sticky;bottom:-22px;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:3}
 .modalBtns .primaryBtn{flex:1;padding:13px}
+.cancelBtn.armed{background:#ff3b30;color:#fff}
 .cancelBtn{padding:13px 18px;border-radius:980px;background:rgba(120,120,128,.12);font-weight:600;color:var(--ink)}
 .deleteBtn{padding:13px 18px;min-height:48px;border-radius:980px;background:rgba(215,0,21,.10);font-weight:700;color:var(--red);touch-action:manipulation}
 .deleteBtn:active{transform:scale(.94);background:rgba(215,0,21,.24)}
@@ -556,7 +557,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.9（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v4.0（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -2256,7 +2257,8 @@ function templateManagerDirty(){
   });
 }
 function requestCloseTemplateModal(){
-  if(templateManagerDirty() && !confirm("保存していない定型文の変更があります。閉じると消えます。閉じますか？")) return false;
+  if(templateManagerDirty() && !armClose("templateModalBack", "templateCloseBtn", "保存していない定型文の変更があります。閉じると消えます。")) return false;
+  disarmClose("templateModalBack");
   $("templateModalBack").classList.remove("show");
   return true;
 }
@@ -3355,10 +3357,30 @@ function closeModalById(backId){
 function backdropClose(backId){
   toast("枠外では閉じません。保存するか、キャンセルを押してください");
 }
-/* キャンセル/Escape/シート下引き: 変更があれば確認 */
+/* キャンセル/Escape/シート下引き: 変更があればアプリ内2段階確認
+   （confirm()は端末により表示されず無反応になるため使わない v4.0〜） */
+const closeArm = {}; // backId -> {until, btn, label}
+function disarmClose(backId){
+  const a = closeArm[backId]; if(!a) return;
+  if(a.btn){ a.btn.classList.remove("armed"); a.btn.textContent = a.label; }
+  delete closeArm[backId];
+}
+function armClose(backId, btnId, msg){
+  const now = Date.now();
+  const a = closeArm[backId];
+  if(a && now < a.until){ disarmClose(backId); return true; }
+  const btn = btnId ? $(btnId) : null;
+  closeArm[backId] = {until: now + 5000, btn, label: btn ? btn.textContent : ""};
+  if(btn){ btn.classList.add("armed"); btn.textContent = "本当に閉じる"; }
+  toast(msg + " もう一度押すと閉じます");
+  setTimeout(()=>{ if(closeArm[backId] && Date.now() >= closeArm[backId].until) disarmClose(backId); }, 5100);
+  return false;
+}
+const CLOSE_BTN = {cardModalBack:"cardCancelBtn", recModalBack:"recCancelBtn", mailModalBack:"mailCancelBtn", templateModalBack:"templateCloseBtn"};
 function requestCloseModal(backId){
   if(backId==="templateModalBack") return requestCloseTemplateModal();
-  if(formDirty(backId) && !confirm("入力中の内容があります。閉じると消えます。閉じますか？")) return false;
+  if(formDirty(backId) && !armClose(backId, CLOSE_BTN[backId], "入力中の内容があります。閉じると消えます。")) return false;
+  disarmClose(backId);
   closeModalById(backId);
   return true;
 }
