@@ -541,7 +541,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v3.4（2026-12-27）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v3.5（2026-12-27）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -588,11 +588,11 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
       <div class="templates" id="templateChips"></div></div>
     <div class="twoCol">
       <div class="field"><label>宛先</label><select id="fDestination"></select></div>
-      <div class="field"><label>区分</label><select id="fCategory"></select></div>
+      <div class="field"><label>区分 *</label><select id="fCategory"></select></div>
     </div>
     <div class="field" id="ruleCatField" style="display:none"><label>ルールの項目</label><select id="fRuleCategory"></select></div>
     <div class="twoCol">
-      <div class="field"><label>記入者</label><select id="fAuthor"></select>
+      <div class="field"><label>記入者 *</label><select id="fAuthor"></select>
         <input id="fAuthorFree" placeholder="記入者名を入力" style="display:none;margin-top:6px"></div>
       <div class="field"><label>担当者</label><input id="fAssignee" list="staffList" placeholder="名前（任意）"><datalist id="staffList"></datalist></div>
     </div>
@@ -630,7 +630,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <h2 id="recModalTitle">定例を追加</h2>
     <div class="field"><label>内容 *</label><input id="rContent" placeholder="例：塩素補充"></div>
     <div class="twoCol">
-      <div class="field"><label>区分</label><select id="rCategory"></select></div>
+      <div class="field"><label>区分 *</label><select id="rCategory"></select></div>
       <div class="field"><label>担当者</label><input id="rAssignee" list="staffList" placeholder="名前（任意）"></div>
     </div>
     <div class="field"><label>繰り返し</label>
@@ -755,7 +755,7 @@ function defaultTemplateRows(){
 let state = {
   tab: "board",
   destFilter: "すべて",
-  catFilter: "", // 区分フィルタ（""=すべて区分, "__none__"=区分なし）
+  catFilter: "", // 区分フィルタ（""=すべて区分）
   phoneCol: "new",
   search: "",
   cards: [], destinations: [], ruleCategories: [], recurring: [], history: [],
@@ -795,8 +795,7 @@ function matchesDestFilter(c){
 }
 function matchesCatFilter(c){
   if(!state.catFilter) return true;
-  const cat = normText(c.category);
-  return state.catFilter==="__none__" ? !cat : cat===normText(state.catFilter);
+  return normText(c.category)===normText(state.catFilter);
 }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
@@ -1770,16 +1769,15 @@ function renderDestChips(){
   const showFilter = (state.tab==="board"||state.tab==="done") && !state.search;
   $("filterBar").style.display = showFilter ? "flex" : "none";
   if(showFilter){
-    if(state.catFilter && state.catFilter!=="__none__") state.catFilter = normText(state.catFilter);
+    if(state.catFilter) state.catFilter = normText(state.catFilter);
     const names2 = [...categoryNames()];
     for(const c of state.cards){
       const n = normText(c.category);
       if(n && !names2.includes(n)) names2.push(n);
     }
-    if(state.catFilter && state.catFilter!=="__none__" && !names2.includes(state.catFilter)) names2.push(state.catFilter);
+    if(state.catFilter && !names2.includes(state.catFilter)) names2.push(state.catFilter);
     $("catFilter").innerHTML = `<option value="">すべて区分</option>` +
-      names2.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("") +
-      `<option value="__none__">区分なし</option>`;
+      names2.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
     $("catFilter").value = state.catFilter;
   }
 }
@@ -2662,7 +2660,7 @@ function fillCategorySelect(sel, selected){
   selected = normText(selected);
   const names = categoryNames();
   const extra = selected && !names.includes(selected) ? [selected] : [];
-  sel.innerHTML = `<option value="">（区分なし）</option>` +
+  sel.innerHTML = `<option value="">${names.length||extra.length ? "（区分を選んでください）" : "（区分がありません）"}</option>` +
     [...names, ...extra].map(n=>
       `<option value="${esc(n)}"${n===selected?" selected":""}>${esc(n)}${extra.includes(n)?"（一覧に無し）":""}</option>`).join("");
   sel.value = selected || "";
@@ -3507,12 +3505,21 @@ async function saveCard(){
   if(parsedUrls.error){ toast(parsedUrls.error);
     if(parsedUrls.badIndex>=0) $("fUrl"+(parsedUrls.badIndex+1)).focus(); return; }
   const destination = normText($("fDestination").value);
+  const category = normText($("fCategory").value);
+  if(!category){
+    toast(categoryNames().length ? "区分を選んでください" : "区分がありません。設定の「区分の管理」で追加してください");
+    $("fCategory").focus(); return;
+  }
   const author = authorValue();
+  if(!author){
+    toast("記入者を選んでください");
+    ($("fAuthor").value===AUTHOR_FREE_VALUE ? $("fAuthorFree") : $("fAuthor")).focus(); return;
+  }
   if(author) store.set("handover-author", author);
   const isRule = destination==="ルール";
   const patch = {
     content, destination,
-    category: normText($("fCategory").value),
+    category,
     author, assignee: $("fAssignee").value.trim(),
     deadline: $("fDeadline").value || null,
     priority: getSeg("fPrioritySeg","p") || "normal",
@@ -3670,9 +3677,14 @@ async function saveRec(){
   const parsedUrls = readUrlRows("r", editingRecExtraUrls);
   if(parsedUrls.error){ toast(parsedUrls.error);
     if(parsedUrls.badIndex>=0) $("rUrl"+(parsedUrls.badIndex+1)).focus(); return; }
+  const category = normText($("rCategory").value);
+  if(!category){
+    toast(categoryNames().length ? "区分を選んでください" : "区分がありません。設定の「区分の管理」で追加してください");
+    $("rCategory").focus(); return;
+  }
   const recurrence = getSeg("rRecurrenceSeg","r");
   const patch = {
-    content, category:normText($("rCategory").value), assignee:$("rAssignee").value.trim(),
+    content, category, assignee:$("rAssignee").value.trim(),
     recurrence,
     weekday: recurrence==="weekly" ? Number($("rWeekday").value) : null,
     day_of_month: recurrence==="monthly" ? Math.min(31,Math.max(1,Number($("rDayOfMonth").value)||1)) : null,
@@ -4043,7 +4055,7 @@ function bindStaticEvents(){
     };
   });
   $("catFilter").addEventListener("change", e=>{
-    state.catFilter = e.target.value==="__none__" ? "__none__" : normText(e.target.value);
+    state.catFilter = normText(e.target.value);
     render();
     if(state.tab==="done") refreshArchivedCount();
   });
