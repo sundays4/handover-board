@@ -177,7 +177,7 @@ nav.tabs::-webkit-scrollbar{display:none}
   font-size:12.5px;font-weight:600;color:var(--accent)}
 .moveRow button.doneBtn{background:var(--accent);color:#fff}
 .panel{background:#fff;min-width:0;max-width:100%;overflow-wrap:anywhere;
-  border:1px solid var(--line);border-radius:var(--radius);padding:16px;animation:rise .35s var(--spring)}
+  border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .panel h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:2px 0 12px}
 .panel h3{font-size:15px;font-weight:700;margin:18px 0 8px}
 .foldSection{margin-top:14px}
@@ -190,7 +190,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 .foldHead .foldChevron{margin-left:auto;flex:none;font-size:20px;line-height:1;color:var(--muted);
   transition:transform .18s ease}
 .foldHead[aria-expanded="true"] .foldChevron{transform:rotate(90deg)}
-.foldBody{padding-top:10px;animation:rise .18s var(--spring)}
+.foldBody{padding-top:10px}
 .foldBody[hidden]{display:none}
 .listGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px;min-width:0;max-width:100%}
 .ruleCatHead{display:flex;align-items:center;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
@@ -354,7 +354,7 @@ body.hasSelection #mailAddBtn{bottom:calc(152px + env(safe-area-inset-bottom))}
 .calDetail h3{margin:0 0 8px}
 /* AI整理プレビュー */
 .aiBox{margin-top:12px;background:rgba(0,113,227,.05);border:1px solid rgba(0,113,227,.22);
-  border-radius:14px;padding:12px 14px;animation:rise .35s var(--spring)}
+  border-radius:14px;padding:12px 14px}
 .aiBox h3{margin:0 0 6px}
 .aiCat{font-weight:700;margin:10px 0 4px}
 .aiRule{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid var(--line);
@@ -581,7 +581,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v6.5（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v6.6（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
