@@ -580,7 +580,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v6.1（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v6.2（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -2226,7 +2226,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v6.1（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v6.2（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -2457,16 +2457,17 @@ function renderStaff(){
   const sel = state.selectedStaff;
   if(sel && state.staff.some(x=>x.name===sel)) return renderStaffPage(sel);
   let html = `<div class="panel"><h2>スタッフ（${state.staff.length}人）</h2>
-    <div class="fixedNote">名前をタップすると、その人のページが開きます。削除は下の「ここへドラッグで削除」へ引っ張ってください。</div>
+    <div class="fixedNote">名前をタップすると、その人のページが開きます。≡ をドラッグで並び替え、下の削除エリアまで引っ張ると削除できます。</div>
     <div style="height:8px"></div>
-    <div class="staffGrid" id="staffListRows">`;
+    <div class="destList" id="staffListRows">`;
   html += state.staff.map(x=>{
     const todoCnt = openTodosOf(x.name).length;
     const cardCnt = assignedOpenCards(x.name).length;
-    return `<div class="staffSquare" data-staff-row="${x.id}" data-open-staff="${esc(x.name)}">
-      <span class="staffSquareName">${esc(x.name)}</span>
+    return `<div class="destRow" data-staff-row="${x.id}">
+      <span class="dragHandle" data-drag-staff="${x.id}" role="button" aria-label="${esc(x.name)}をドラッグして並び替え・削除" title="ドラッグして並び替え／下へで削除">≡</span>
+      <button type="button" class="staffNameBtn" data-open-staff="${esc(x.name)}">${esc(x.name)}</button>
       ${x.name===state.myName?`<span class="tag selfTag">自分</span>`:""}
-      ${cardCnt?`<span class="chipBadge staffBadge" title="担当の引継ぎ">${cardCnt>99?"99+":cardCnt}</span>`:""}
+      ${cardCnt?`<span class="chipBadge" title="担当の引継ぎ">${cardCnt>99?"99+":cardCnt}</span>`:""}
     </div>`;
   }).join("");
   html += `</div>
@@ -3247,35 +3248,8 @@ function bindMainEvents(){
     };
   });
   // スタッフ
-  area.querySelectorAll(".staffSquare").forEach(el=>{
-    let sx=0,sy=0,dragging=false,clone=null,startIdx=-1;
-    el.addEventListener("pointerdown",ev=>{ sx=ev.clientX; sy=ev.clientY; dragging=false; startIdx=[...area.querySelectorAll(".staffSquare")].indexOf(el);
-      el.setPointerCapture(ev.pointerId); });
-    el.addEventListener("pointermove",ev=>{
-      if(!sx && !sy) return;
-      if(!dragging && Math.hypot(ev.clientX-sx,ev.clientY-sy)>12){
-        dragging=true; const r=el.getBoundingClientRect();
-        clone=el.cloneNode(true); clone.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:999;pointer-events:none;opacity:.9;box-shadow:0 12px 30px rgba(0,0,0,.25)`;
-        document.body.appendChild(clone); el.style.opacity=".35";
-      }
-      if(dragging&&clone){ const r=el.getBoundingClientRect();
-        clone.style.left=(ev.clientX-r.width/2)+"px"; clone.style.top=(ev.clientY-r.height/2)+"px";
-        const z=$("staffDeleteZone"); if(z){ const zr=z.getBoundingClientRect();
-          z.classList.toggle("hot", ev.clientX>=zr.left&&ev.clientX<=zr.right&&ev.clientY>=zr.top&&ev.clientY<=zr.bottom); } }
-    });
-    el.addEventListener("pointerup",ev=>{
-      const z=$("staffDeleteZone"); let del=false;
-      if(dragging&&z){ const zr=z.getBoundingClientRect();
-        del=ev.clientX>=zr.left&&ev.clientX<=zr.right&&ev.clientY>=zr.top&&ev.clientY<=zr.bottom; }
-      if(clone) clone.remove(); el.style.opacity=""; if(z) z.classList.remove("hot");
-      const wasDrag=dragging; dragging=false; sx=sy=0;
-      if(del){ if(confirm(el.dataset.openStaff+" を削除しますか？この端末のTODO・メモも消えます")) deleteStaff(el.dataset.staffRow); }
-      else if(wasDrag){ const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.(".staffSquare");
-        if(t&&t!==el) reorderStaff(startIdx,[...area.querySelectorAll(".staffSquare")].indexOf(t)); }
-      else openStaffPage(el.dataset.openStaff);
-    });
-    el.addEventListener("pointercancel",()=>{ if(clone)clone.remove(); el.style.opacity=""; dragging=false; sx=sy=0; });
-  });
+  area.querySelectorAll("[data-open-staff]").forEach(btn=>{ btn.onclick=()=>openStaffPage(btn.dataset.openStaff); });
+  bindListDrag(area, "#staffListRows", "data-staff-row", "data-drag-staff", reorderStaff);
   const addStaffBtn = $("addStaffBtn");
   if(addStaffBtn) addStaffBtn.onclick = addStaff;
   const newStaffName = $("newStaffName");
@@ -3436,6 +3410,7 @@ function bindListDrag(area, listSel, rowAttr, handleAttr, onReorder){
       };
       const onMove = e2=>{
         latestY = e2.clientY;
+        const z=$("staffDeleteZone"); if(z&&rowAttr==="data-staff-row"){ const zr=z.getBoundingClientRect(); z.classList.toggle("hot",e2.clientX>=zr.left&&e2.clientX<=zr.right&&e2.clientY>=zr.top&&e2.clientY<=zr.bottom); }
         if(!rafId) rafId = requestAnimationFrame(paint);
       };
       const finish = cancelled=>{
@@ -3463,7 +3438,7 @@ function bindListDrag(area, listSel, rowAttr, handleAttr, onReorder){
         const timer = setTimeout(()=>{ pendingListSettle = null; apply(); }, 180);
         pendingListSettle = {timer, apply};
       };
-      const onUp = ()=>finish(false);
+      const onUp = e2=>{ const z=$("staffDeleteZone"); if(z&&rowAttr==="data-staff-row"){ const zr=z.getBoundingClientRect(); if(e2.clientX>=zr.left&&e2.clientX<=zr.right&&e2.clientY>=zr.top&&e2.clientY<=zr.bottom){ finish(true); const nm=row.querySelector("[data-open-staff]")?.dataset.openStaff||""; if(confirm(nm+" を削除しますか？この端末のTODO・メモも消えます")) deleteStaff(row.getAttribute(rowAttr)); return; } } finish(false); };
       const onCancel = ()=>finish(true);
       handle.addEventListener("pointermove", onMove);
       handle.addEventListener("pointerup", onUp);
