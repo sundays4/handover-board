@@ -572,3 +572,6 @@ notify pgrst, 'reload schema';
 alter table public.handover_cards add column if not exists confirmed_by text not null default '';
 alter table public.handover_cards add column if not exists confirmed_at timestamptz;
 notify pgrst, 'reload schema';
+
+alter table public.handover_cards add column if not exists confirmations jsonb not null default '[]'::jsonb;
+notify pgrst, 'reload schema';
