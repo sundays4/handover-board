@@ -153,6 +153,13 @@ nav.tabs::-webkit-scrollbar{display:none}
 .confirmCheck input{width:22px;height:22px;flex:none}
 .compactCard{padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .compactTitle{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staffGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.staffSquare{position:relative;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:18px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.staffSquare:active{transform:scale(.97)}
+.staffSquareName{font-size:20px;font-weight:800}
+.staffBadge{position:absolute;top:8px;right:8px}
+#staffDeleteZone{margin-top:14px;padding:18px;text-align:center;border:2px dashed #d33;border-radius:16px;color:#d33;font-weight:800;background:rgba(255,59,48,.06)}
+#staffDeleteZone.hot{background:rgba(255,59,48,.22)}
 .confirmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px;margin-top:6px}
 .confirmCell{padding:5px 1px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#111;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden}
 .confirmCell.done{background:#f6cdd3;color:#111}
@@ -572,7 +579,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v5.6（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v5.7（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -2213,7 +2220,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v5.6（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v5.7（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -2444,23 +2451,20 @@ function renderStaff(){
   const sel = state.selectedStaff;
   if(sel && state.staff.some(x=>x.name===sel)) return renderStaffPage(sel);
   let html = `<div class="panel"><h2>スタッフ（${state.staff.length}人）</h2>
-    <div class="fixedNote">名前をタップすると、その人のページ（担当の引継ぎ・TODO）が開きます。
-    ≡ を掴んでドラッグすると並び替えできます。上の「自分を選ぶ」で名前を選ぶと、自分のページへ移動し、記入者にも自動で入ります。</div>
+    <div class="fixedNote">名前をタップすると、その人のページが開きます。削除は下の「ここへドラッグで削除」へ引っ張ってください。</div>
     <div style="height:8px"></div>
-    <div class="destList" id="staffListRows">`;
+    <div class="staffGrid" id="staffListRows">`;
   html += state.staff.map(x=>{
     const todoCnt = openTodosOf(x.name).length;
     const cardCnt = assignedOpenCards(x.name).length;
-    return `<div class="destRow" data-staff-row="${x.id}">
-      <span class="dragHandle" data-drag-staff="${x.id}" role="button" aria-label="${esc(x.name)}をドラッグして並び替え" title="ドラッグして並び替え">≡</span>
-      <button type="button" class="staffNameBtn" data-open-staff="${esc(x.name)}">${esc(x.name)}</button>
+    return `<div class="staffSquare" data-staff-row="${x.id}" data-open-staff="${esc(x.name)}">
+      <span class="staffSquareName">${esc(x.name)}</span>
       ${x.name===state.myName?`<span class="tag selfTag">自分</span>`:""}
-      ${cardCnt?`<span class="chipBadge" title="担当の引継ぎ">${cardCnt>99?"99+":cardCnt}</span>`:""}
-      ${todoCnt?`<span class="chipBadge" title="未完了TODO">${todoCnt>99?"99+":todoCnt}</span>`:""}
-      <button class="miniBtn danger" data-delete-staff="${x.id}">削除</button>
+      ${cardCnt?`<span class="chipBadge staffBadge" title="担当の引継ぎ">${cardCnt>99?"99+":cardCnt}</span>`:""}
     </div>`;
   }).join("");
   html += `</div>
+    <div id="staffDeleteZone">🗑 ここへドラッグで削除</div>
     <div class="inlineForm">
       <input id="newStaffName" placeholder="新しいスタッフ名">
       <button class="primaryBtn" id="addStaffBtn">追加</button>
@@ -3173,7 +3177,7 @@ function bindMainEvents(){
   });
   // 宛先（ドラッグ並び替え含む）
   bindListDrag(area, "#destList", "data-dest-row", "data-drag-dest", reorderDestinations);
-  bindListDrag(area, "#staffListRows", "data-staff-row", "data-drag-staff", reorderStaff);
+  
   bindListDrag(area, "#catList", "data-cat-row", "data-drag-cat", reorderCategories);
   const addCatOpt = $("addCatOptBtn");
   if(addCatOpt) addCatOpt.onclick = addCategory;
@@ -3235,11 +3239,32 @@ function bindMainEvents(){
     };
   });
   // スタッフ
-  area.querySelectorAll("[data-open-staff]").forEach(btn=>{
-    btn.onclick = ()=>openStaffPage(btn.dataset.openStaff);
-  });
-  area.querySelectorAll("[data-delete-staff]").forEach(btn=>{
-    btn.onclick = ()=>armDeleteButton(btn, ()=>deleteStaff(btn.dataset.deleteStaff), "もう一度押すとスタッフを削除します。この端末のその人のTODOとメモも消えます");
+  area.querySelectorAll(".staffSquare").forEach(el=>{
+    let sx=0,sy=0,dragging=false,clone=null;
+    el.addEventListener("pointerdown",ev=>{ sx=ev.clientX; sy=ev.clientY; dragging=false;
+      el.setPointerCapture(ev.pointerId); });
+    el.addEventListener("pointermove",ev=>{
+      if(!sx && !sy) return;
+      if(!dragging && Math.hypot(ev.clientX-sx,ev.clientY-sy)>12){
+        dragging=true; const r=el.getBoundingClientRect();
+        clone=el.cloneNode(true); clone.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:999;pointer-events:none;opacity:.9;box-shadow:0 12px 30px rgba(0,0,0,.25)`;
+        document.body.appendChild(clone); el.style.opacity=".35";
+      }
+      if(dragging&&clone){ const r=el.getBoundingClientRect();
+        clone.style.left=(ev.clientX-r.width/2)+"px"; clone.style.top=(ev.clientY-r.height/2)+"px";
+        const z=$("staffDeleteZone"); if(z){ const zr=z.getBoundingClientRect();
+          z.classList.toggle("hot", ev.clientX>=zr.left&&ev.clientX<=zr.right&&ev.clientY>=zr.top&&ev.clientY<=zr.bottom); } }
+    });
+    el.addEventListener("pointerup",ev=>{
+      const z=$("staffDeleteZone"); let del=false;
+      if(dragging&&z){ const zr=z.getBoundingClientRect();
+        del=ev.clientX>=zr.left&&ev.clientX<=zr.right&&ev.clientY>=zr.top&&ev.clientY<=zr.bottom; }
+      if(clone) clone.remove(); el.style.opacity=""; if(z) z.classList.remove("hot");
+      const wasDrag=dragging; dragging=false; sx=sy=0;
+      if(del){ if(confirm(el.dataset.openStaff+" を削除しますか？この端末のTODO・メモも消えます")) deleteStaff(el.dataset.staffRow); }
+      else if(!wasDrag) openStaffPage(el.dataset.openStaff);
+    });
+    el.addEventListener("pointercancel",()=>{ if(clone)clone.remove(); el.style.opacity=""; dragging=false; sx=sy=0; });
   });
   const addStaffBtn = $("addStaffBtn");
   if(addStaffBtn) addStaffBtn.onclick = addStaff;
