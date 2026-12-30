@@ -575,3 +575,12 @@ notify pgrst, 'reload schema';
 
 alter table public.handover_cards add column if not exists confirmations jsonb not null default '[]'::jsonb;
 notify pgrst, 'reload schema';
+
+-- v5.1 チーフ用パスコード（ハッシュのみ保存）
+create table if not exists public.handover_chief (id integer primary key default 1, passcode_hash text not null default '', updated_at timestamptz not null default now());
+insert into public.handover_chief (id) values (1) on conflict (id) do nothing;
+alter table public.handover_chief enable row level security;
+drop policy if exists "authenticated all" on public.handover_chief;
+create policy "authenticated all" on public.handover_chief for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.handover_chief to authenticated;
+notify pgrst, 'reload schema';

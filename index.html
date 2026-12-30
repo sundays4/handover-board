@@ -560,17 +560,18 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   </header>
 
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="board" data-icon="▦">ボード</button>
+    <button class="tab active" data-tab="staff" data-icon="人">スタッフ</button>
+    <button class="tab" data-tab="board" data-icon="▦">ボード</button>
+    <button class="tab" data-tab="chief" data-icon="🔒">チーフ</button>
     <button class="tab" data-tab="done" data-icon="✓">完了</button>
     <button class="tab" data-tab="recurring" data-icon="▤">月間表</button>
-    <button class="tab" data-tab="staff" data-icon="人">スタッフ</button>
     <button class="tab" data-tab="settings" data-icon="⚙">設定<span class="badge" id="historyBadge"></span></button>
   </nav>
 
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v5.0（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v5.1（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -628,7 +629,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <div class="twoCol">
       <div class="field"><label>記入者 *</label><select id="fAuthor"></select>
         <input id="fAuthorFree" placeholder="記入者名を入力" style="display:none;margin-top:6px"></div>
-      <div class="field"><label>担当者</label><input id="fAssignee" list="staffList" placeholder="名前（任意）"><datalist id="staffList"></datalist></div>
+      <div class="field"><label>振り分け先（担当スタッフ）*</label><select id="fAssignee"></select><datalist id="staffList"></datalist></div>
     </div>
     <div class="twoCol stackOnPhone">
       <div class="field"><label>期限</label><input id="fDeadline" type="date"></div>
@@ -787,7 +788,7 @@ function defaultTemplateRows(){
 }
 
 let state = {
-  tab: "board",
+  tab: "staff", chiefUnlocked:false, chiefHash:null,
   destFilter: "すべて",
   catFilter: "", // 区分フィルタ（""=すべて区分）
   phoneCol: "new",
@@ -1601,7 +1602,7 @@ function destNames(){
   }
   return out;
 }
-function visibleCards(list){
+function visibleCards(list){ list = list.filter(c=>state.chiefUnlocked || normText(c.destination)!=="チーフ");
   return list.filter(c=>matchesDestFilter(c) && matchesCatFilter(c));
 }
 function deadlineState(c){
@@ -2202,7 +2203,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v5.0（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v5.1（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -2381,7 +2382,7 @@ function openTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && 
 function doneTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && t.done); }
 function assignedOpenCards(name){
   return sortByDeadline(state.cards.filter(c=>
-    c.assignee===name && ["new","todo","doing"].includes(c.status)));
+    c.assignee===name && ["new","todo","doing"].includes(c.status) && (state.chiefUnlocked || normText(c.destination)!=="チーフ")));
 }
 let myNameOptionsSig = "";
 function renderMyNameSelect(){
@@ -2405,6 +2406,28 @@ function openStaffPage(name){
   if(state.search){ state.search = ""; const sbx = $("searchBox"); if(sbx) sbx.value = ""; }
   render();
   window.scrollTo({top:0});
+}
+async function sha256hex(t){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function loadChiefHash(){
+  if(demoMode){ state.chiefHash = store.get("handover-chief-hash")||""; return; }
+  try{ const {data,error}=await sb.from("handover_chief").select("passcode_hash").eq("id",1).single();
+    state.chiefHash = error ? "" : (data.passcode_hash||""); }catch(e){ state.chiefHash=""; }
+}
+function renderChief(){
+  if(!state.chiefUnlocked){
+    if(state.chiefHash===null){ loadChiefHash().then(()=>{ if(state.tab==="chief") render(); }); }
+    const setting = state.chiefHash==="";
+    return `<div class="panel"><h2>🔒 チーフ</h2>
+      <div class="fixedNote">${setting?"チーフ用パスコードを決めてください（4桁以上）。決めると、チーフ宛ての引継ぎはパスコードを入れた人だけ見られます。":"パスコードを入れると、チーフ宛ての引継ぎが見られます。"}</div>
+      <div class="inlineForm"><input id="chiefPass" type="password" inputmode="numeric" placeholder="パスコード" autocomplete="off">
+      <button class="primaryBtn" id="chiefUnlockBtn">${setting?"設定して開く":"開く"}</button></div></div>`;
+  }
+  const list = sortByDeadline(state.cards.filter(c=>normText(c.destination)==="チーフ" && c.status!=="done" && c.status!=="rule"));
+  return `<div class="panel"><h2>🔒 チーフ宛て（${list.length}件）</h2>
+    <div class="inlineForm"><button class="miniBtn" data-add-chief="1">＋ チーフ宛ての引継ぎを追加</button>
+    <button class="miniBtn" id="chiefLockBtn">閉じる（ロック）</button>
+    <button class="miniBtn" id="chiefChangeBtn">パスコード変更</button></div>
+    ${list.length?list.map(c=>cardHTML(c)).join(""):`<div class="empty">チーフ宛ての引継ぎはまだありません</div>`}</div>`;
 }
 function renderStaff(){
   const sel = state.selectedStaff;
@@ -2778,6 +2801,7 @@ function render(){
   else if(state.tab==="done") area.innerHTML = renderDone();
   else if(state.tab==="recurring") area.innerHTML = renderRecurring();
   else if(state.tab==="staff") area.innerHTML = renderStaff();
+  else if(state.tab==="chief") area.innerHTML = renderChief();
   else if(state.tab==="settings"){
     if(!state.snapshotsLoaded && !snapshotsLoading) loadSnapshotList().then(()=>{ if(state.tab==="settings") render(); });
     if(!state.historyLoaded && !historyLoading) loadHistoryList().then(()=>{ if(state.tab==="settings") render(); });
@@ -2899,6 +2923,28 @@ function attachCardSwipe(el){
   el.addEventListener("pointercancel", finish);
 }
 function bindMainEvents(){
+  const cub=$("chiefUnlockBtn");
+  if(cub) cub.onclick=async()=>{
+    const v=$("chiefPass").value.trim(); if(v.length<4){ toast("パスコードは4桁以上で"); return; }
+    const h=await sha256hex(v);
+    if(state.chiefHash===""){
+      if(demoMode) store.set("handover-chief-hash",h);
+      else { const {error}=await sb.from("handover_chief").update({passcode_hash:h}).eq("id",1);
+        if(error){ toast("設定に失敗しました："+error.message); return; } }
+      state.chiefHash=h; state.chiefUnlocked=true; render(); toast("チーフを開きました");
+    }else if(h===state.chiefHash){ state.chiefUnlocked=true; render(); }
+    else toast("パスコードが違います");
+  };
+  const clb=$("chiefLockBtn"); if(clb) clb.onclick=()=>{ state.chiefUnlocked=false; render(); };
+  const ccb=$("chiefChangeBtn"); if(ccb) ccb.onclick=async()=>{
+    const v=prompt("新しいパスコード（4桁以上）"); if(!v||v.trim().length<4) return;
+    const h=await sha256hex(v.trim());
+    if(demoMode) store.set("handover-chief-hash",h);
+    else { const {error}=await sb.from("handover_chief").update({passcode_hash:h}).eq("id",1);
+      if(error){ toast("変更に失敗しました："+error.message); return; } }
+    state.chiefHash=h; toast("パスコードを変更しました");
+  };
+  area.querySelectorAll("[data-add-chief]").forEach(b=>b.onclick=()=>openCardModal(null,"チーフ"));
   const area = $("mainArea");
   const archTgl = $("archiveToggle");
   if(archTgl) archTgl.onchange = async ()=>{
@@ -3521,7 +3567,7 @@ function getSeg(segId, attr){
   return b ? b.dataset[attr] : null;
 }
 function refreshDestSelect(selected){
-  $("fDestination").innerHTML = destNames().map(n=>
+  $("fDestination").innerHTML = [...destNames(), ...(destNames().includes("チーフ")?[]:["チーフ"])].map(n=>
     `<option value="${esc(n)}"${n===selected?" selected":""}>${esc(n)}</option>`).join("");
   $("fRuleCategory").innerHTML = `<option value="">未分類</option>` + state.ruleCategories.map(c=>
     `<option value="${c.id}">${esc(c.name)}</option>`).join("");
@@ -3665,7 +3711,10 @@ function openCardModal(card, presetDest, presetDeadline, presetAssignee){
   fillCategorySelect($("fCategory"), card ? (card.category||"") : "");
   $("fAuthorFree").value = "";
   fillAuthorSelect(card ? (card.author||"") : (state.myName || store.get("handover-author") || ""));
-  $("fAssignee").value = card ? (card.assignee||"") : (presetAssignee || "");
+  { const cur = card ? (card.assignee||"") : (presetAssignee || "");
+    const names = staffNames(); if(cur && !names.includes(cur)) names.push(cur);
+    $("fAssignee").innerHTML = `<option value="">（スタッフを選んでください）</option>`+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    $("fAssignee").value = cur; }
   $("fDeadline").value = card ? (card.deadline||"") : (presetDeadline || "");
   setSeg("fPrioritySeg","p", card ? card.priority : "normal");
   refreshDestSelect(card ? card.destination : (presetDest || "全員"));
@@ -3736,6 +3785,7 @@ async function saveCard(){
     toast(categoryNames().length ? "区分を選んでください" : "区分がありません。設定の「区分の管理」で追加してください");
     $("fCategory").focus(); return;
   }
+  if(destination!=="ルール" && !$("fAssignee").value){ toast("振り分け先のスタッフを選んでください"); $("fAssignee").focus(); return; }
   const author = authorValue();
   if(!author){
     toast("記入者を選んでください");
