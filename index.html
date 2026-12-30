@@ -571,7 +571,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v5.2（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v5.3（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -2203,7 +2203,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v5.2（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v5.3（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -4372,6 +4372,7 @@ function bindStaticEvents(){
       // スタッフタブは開くたび一覧（選ぶ画面）から始める。
       // 個人ページ表示中に別タブへ移動した場合も個人ページ状態をリセットする
       state.selectedStaff = null;
+      if(state.tab==="chief" && t.dataset.tab!=="chief") state.chiefUnlocked=false;
       state.tab = t.dataset.tab;
       render();
       // 月間表は過去日の完了も出すためアーカイブを取得。完了タブは件数だけ最新化
