@@ -571,7 +571,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v5.4（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v5.5（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -1602,7 +1602,7 @@ function destNames(){
   }
   return out;
 }
-function visibleCards(list){ list = list.filter(c=>state.chiefUnlocked || normText(c.destination)!=="チーフ");
+function visibleCards(list){ list = list.filter(c=>normText(c.destination)!=="チーフ");
   return list.filter(c=>matchesDestFilter(c) && matchesCatFilter(c));
 }
 function deadlineState(c){
@@ -2042,7 +2042,7 @@ function renderCalendar(){
     else if(cd>daysInMonth){ other=true; cd=cd-daysInMonth; cm=m+1; if(cm>12){cm=1;cy++;} }
     const dateStr = `${cy}-${pad(cm)}-${pad(cd)}`;
     const items = state.recurring.filter(r=>recurringOnDate(r,dateStr));
-    const due = state.cards.filter(c=>c.deadline===dateStr && c.status!=="rule" && (state.chiefUnlocked || normText(c.destination)!=="チーフ"));
+    const due = state.cards.filter(c=>c.deadline===dateStr && c.status!=="rule" && (normText(c.destination)!=="チーフ"));
     const dueOpen = due.filter(c=>c.status!=="done").length;
     cells += `<button type="button" class="calDay${other?" other":""}${dateStr===today?" today":""}${dateStr===calSelected?" selected":""}" data-cal-day="${dateStr}">
       <span class="dnum">${cd}</span>${due.length?`<span class="calDue${dueOpen?"":" doneOnly"}" title="この日期限の引継ぎ">引継${due.length}</span>`:""}
@@ -2052,7 +2052,7 @@ function renderCalendar(){
     if(i>=startDow+daysInMonth-1 && (i+1)%7===0) break;
   }
   const selItems = state.recurring.filter(r=>recurringOnDate(r,calSelected));
-  const selCards = state.cards.filter(c=>c.deadline===calSelected && c.status!=="rule" && (state.chiefUnlocked || normText(c.destination)!=="チーフ"))
+  const selCards = state.cards.filter(c=>c.deadline===calSelected && c.status!=="rule" && (normText(c.destination)!=="チーフ"))
     .sort((a,b)=>(a.status==="done")-(b.status==="done"));
   const selLabel = `${Number(calSelected.slice(5,7))}月${Number(calSelected.slice(8,10))}日（${WEEKDAYS[weekdayOf(calSelected)]}）`;
   return `<div class="calHead">
@@ -2203,12 +2203,12 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v5.4（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v5.5（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
   const q = state.search.toLowerCase();
-  const hit = c => (state.chiefUnlocked || normText(c.destination)!=="チーフ") && [c.content,c.category,c.destination,c.author,c.assignee,...urlsOf(c)].join(" ").toLowerCase().includes(q);
+  const hit = c => (normText(c.destination)!=="チーフ") && [c.content,c.category,c.destination,c.author,c.assignee,...urlsOf(c)].join(" ").toLowerCase().includes(q);
   const board = state.cards.filter(c=>["new","todo","doing"].includes(c.status) && hit(c));
   const done  = state.cards.filter(c=>c.status==="done" && hit(c));
   const rules = state.cards.filter(c=>c.status==="rule" && hit(c));
@@ -2383,7 +2383,7 @@ function doneTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && 
 function assignedOpenCards(name){
   return sortByDeadline(state.cards.filter(c=>
     (c.assignee===name || normText(c.destination)===normText(name) || normText(c.destination)==="全員")
-    && ["new","todo","doing"].includes(c.status) && (state.chiefUnlocked || normText(c.destination)!=="チーフ")));
+    && ["new","todo","doing"].includes(c.status) && (normText(c.destination)!=="チーフ")));
 }
 let myNameOptionsSig = "";
 function renderMyNameSelect(){
