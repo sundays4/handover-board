@@ -148,6 +148,9 @@ nav.tabs::-webkit-scrollbar{display:none}
 .field .urlHelp{font-size:12px;color:var(--muted);margin-top:4px}
 .field .urlRows{display:grid;gap:8px}
 .field .urlRows input{min-width:0}
+.confirmCheck{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer;background:rgba(0,113,227,.06)}
+.confirmCheck.done{background:rgba(52,199,89,.14)}
+.confirmCheck input{width:22px;height:22px;flex:none}
 .card .photos{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .pdfChip{border:1px solid var(--line);background:var(--surface,#fff);border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
 .card .photos img{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;background:#eef0f3}
@@ -560,7 +563,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v4.6（2026-12-28）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v4.7（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -1211,7 +1214,7 @@ async function loadCategories(){
       if(!state.categories.length) state.categories = loadFallbackCategories(); }
   }
 }
-const CARD_COLS = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,version,created_at,updated_at";
+const CARD_COLS = "id,category,destination,content,priority,author,assignee,deadline,status,photos,urls,rule_category_id,recurring_id,generated_on,confirmed_by,confirmed_at,version,created_at,updated_at";
 const RECURRING_COLS = "id,category,content,priority,author,assignee,recurrence,weekday,day_of_month,active,last_generated_on,urls,version,created_at,updated_at";
 async function dbLoadAll(){
   if(demoMode){
@@ -1255,6 +1258,9 @@ async function dbLoadAll(){
     loadTemplates(), loadStaffTodos(), loadCategories()
   ]);
   let cardsRes = cardsFirst, recs = recsFirst;
+  if(cardsRes.error && /confirmed_(by|at)/.test(cardsRes.error.message||"")){
+    cardsRes = await cardQuery(cardCols.replace(",confirmed_by,confirmed_at",""));
+  }
   if(cardsRes.error && isMissingUrlsColumnError(cardsRes.error)){
     // urls列がまだ無い環境（schema.sql v2.2未実行）：列なしで読み、URLは内容末尾の【URL】記法で扱う
     state.urlsUnavailable = true;
@@ -1716,6 +1722,7 @@ function cardHTML(c, opts={}){
     ${urlsHTML(c)}
     ${photos?`<div class="photos">${photos}</div>`:""}
     <div class="who"><span>${who}</span></div>
+    ${c.status!=="rule"?`<label class="confirmCheck${c.confirmed_at?" done":""}"><input type="checkbox" data-confirm-card="${c.id}" ${c.confirmed_at?"checked":""}> 担当者確認${c.assignee?`（${esc(c.assignee)}）`:""}${c.confirmed_at?`　✓ ${esc(c.confirmed_by||"")} ${fmtDateTime(c.confirmed_at)}`:""}</label>`:""}
     ${move}
   </article>`;
 }
@@ -2188,7 +2195,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v4.6（2026-12-28）</div>
+    <div class="versionNote" style="display:block">引継ボード v4.7（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -2782,6 +2789,18 @@ function render(){
 /* ============================================================
    操作
    ============================================================ */
+async function toggleConfirm(id, checked){
+  const card = state.cards.find(c=>c.id===id); if(!card) return;
+  const by = checked ? (state.myName || card.assignee || "") : "";
+  if(checked && !by){ toast("右上で自分の名前を選んでから確認してください"); render(); return; }
+  try{
+    const r = await dbUpdate("cards", id, {confirmed_by:by, confirmed_at:checked?new Date().toISOString():null}, card.version);
+    if(r.conflict){ toast("他の人が先に変更しました。再読み込みします"); await reloadAll(true); return; }
+    replaceInState("cards", r.row);
+    await addHistory("確認", `「${card.content.slice(0,30)}」を${checked?by+"が確認":"確認を取り消し"}しました`, id);
+    render(); toast(checked?"確認しました":"確認を取り消しました");
+  }catch(e){ console.error(e); toast("確認の保存に失敗しました：" + (e.message||e)); render(); }
+}
 async function moveCard(id, toStatus){
   const card = state.cards.find(c=>c.id===id);
   if(!card || card.status===toStatus) return;
@@ -2926,6 +2945,10 @@ function bindMainEvents(){
       updateSelectBar();
     });
   });
+  area.querySelectorAll("[data-confirm-card]").forEach(box=>{
+    box.addEventListener("click", ev=>ev.stopPropagation());
+    box.addEventListener("change", ()=>toggleConfirm(box.dataset.confirmCard, box.checked));
+  });
   area.querySelectorAll("[data-move]").forEach(btn=>{
     btn.onclick = ev=>{ ev.stopPropagation(); moveCard(btn.dataset.id, btn.dataset.move); };
   });
@@ -2935,7 +2958,7 @@ function bindMainEvents(){
   area.querySelectorAll("[data-card]").forEach(el=>{
     el.onclick = ev=>{
       if(el.dataset.swiped) return;
-      if(ev.target.closest("[data-move],[data-delete-card]")) return;
+      if(ev.target.closest("[data-move],[data-delete-card],.confirmCheck")) return;
       if(ev.target.closest(".selectCheck")) return;
       if(ev.target.closest("a")) return; // URLリンクは別タブで開く（編集は開かない）
       const img = ev.target.closest(".photos img");

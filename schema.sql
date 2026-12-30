@@ -567,3 +567,8 @@ end $$;
 
 -- PostgREST のスキーマキャッシュを再読み込み
 notify pgrst, 'reload schema';
+
+-- v4.7 担当者確認チェック
+alter table public.handover_cards add column if not exists confirmed_by text not null default '';
+alter table public.handover_cards add column if not exists confirmed_at timestamptz;
+notify pgrst, 'reload schema';
