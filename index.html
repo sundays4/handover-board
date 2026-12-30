@@ -571,7 +571,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v5.1（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v5.2（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -629,7 +629,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <div class="twoCol">
       <div class="field"><label>記入者 *</label><select id="fAuthor"></select>
         <input id="fAuthorFree" placeholder="記入者名を入力" style="display:none;margin-top:6px"></div>
-      <div class="field"><label>振り分け先（担当スタッフ）*</label><select id="fAssignee"></select><datalist id="staffList"></datalist></div>
+      <div class="field"><label>振り分け先（担当スタッフ・空欄で自動）</label><select id="fAssignee"></select><datalist id="staffList"></datalist></div>
     </div>
     <div class="twoCol stackOnPhone">
       <div class="field"><label>期限</label><input id="fDeadline" type="date"></div>
@@ -2203,7 +2203,7 @@ function renderSettings(){
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v5.1（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v5.2（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -2382,7 +2382,8 @@ function openTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && 
 function doneTodosOf(name){ return state.todos.filter(t=>t.staff_name===name && t.done); }
 function assignedOpenCards(name){
   return sortByDeadline(state.cards.filter(c=>
-    c.assignee===name && ["new","todo","doing"].includes(c.status) && (state.chiefUnlocked || normText(c.destination)!=="チーフ")));
+    (c.assignee===name || normText(c.destination)===normText(name) || normText(c.destination)==="全員")
+    && ["new","todo","doing"].includes(c.status) && (state.chiefUnlocked || normText(c.destination)!=="チーフ")));
 }
 let myNameOptionsSig = "";
 function renderMyNameSelect(){
@@ -2490,7 +2491,7 @@ function renderStaffPage(name){
     <textarea class="memoText" id="staffMemoText" placeholder="${esc(name)}のメモ（複数行OK）" aria-label="${esc(name)}のメモ">${esc(state.memos[name] || "")}</textarea>
     <div class="memoSaveState" id="memoSaveState">${state.memos[name] ? "保存済み" : ""}</div>
     <h3>${esc(name)}宛ての引継ぎ（未完了 ${cards.length}件）</h3>
-    ${cards.length ? cards.map(c=>cardHTML(c)).join("")
+    ${cards.length ? (state.confirmFor=name, cards.map(c=>cardHTML(c)).join(""))
                    : `<div class="empty">担当の引継ぎはまだありません</div>`}
     <div class="inlineForm"><button class="primaryBtn" data-add-card-for="${esc(name)}">＋ ${esc(name)}宛ての引継ぎを追加</button></div>
   </div>`;
@@ -2790,7 +2791,7 @@ function authorValue(){
   return sel.value === AUTHOR_FREE_VALUE ? $("fAuthorFree").value.trim() : sel.value.trim();
 }
 
-function render(){
+function render(){ state.confirmFor=null;
   document.querySelectorAll("#tabs .tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===state.tab));
   renderDestChips();
   renderTemplateChips();
@@ -2822,6 +2823,10 @@ function render(){
    ============================================================ */
 function confirmGridHTML(c){
   const done = Array.isArray(c.confirmations)?c.confirmations:[];
+  if(state.confirmFor){
+    const n=state.confirmFor, on=done.includes(n);
+    return `<div class="confirmLabel">確認印</div><button type="button" class="confirmCell${on?" done":""}" style="width:100%;padding:10px" data-confirm-name="${esc(n)}" data-confirm-card="${c.id}">${on?"✓":""}${esc(n)} ${on?"確認済み":"クリックで確認"}</button>`;
+  }
   const names = staffNames();
   if(!names.length) return "";
   return `<div class="confirmLabel">確認印（自分の名前をクリック）　${done.length}/${names.length}</div><div class="confirmGrid">`+
@@ -2923,6 +2928,7 @@ function attachCardSwipe(el){
   el.addEventListener("pointercancel", finish);
 }
 function bindMainEvents(){
+  const area=$("mainArea");
   const cub=$("chiefUnlockBtn");
   if(cub) cub.onclick=async()=>{
     const v=$("chiefPass").value.trim(); if(v.length<4){ toast("パスコードは4桁以上で"); return; }
@@ -2945,7 +2951,6 @@ function bindMainEvents(){
     state.chiefHash=h; toast("パスコードを変更しました");
   };
   area.querySelectorAll("[data-add-chief]").forEach(b=>b.onclick=()=>openCardModal(null,"チーフ"));
-  const area = $("mainArea");
   const archTgl = $("archiveToggle");
   if(archTgl) archTgl.onchange = async ()=>{
     state.showArchivedDone = archTgl.checked;
@@ -3785,7 +3790,6 @@ async function saveCard(){
     toast(categoryNames().length ? "区分を選んでください" : "区分がありません。設定の「区分の管理」で追加してください");
     $("fCategory").focus(); return;
   }
-  if(destination!=="ルール" && !$("fAssignee").value){ toast("振り分け先のスタッフを選んでください"); $("fAssignee").focus(); return; }
   const author = authorValue();
   if(!author){
     toast("記入者を選んでください");
@@ -3796,7 +3800,7 @@ async function saveCard(){
   const patch = {
     content, destination,
     category,
-    author, assignee: $("fAssignee").value.trim(),
+    author, assignee: $("fAssignee").value.trim() || (staffNames().includes(destination) ? destination : ""),
     deadline: $("fDeadline").value || null,
     priority: getSeg("fPrioritySeg","p") || "normal",
     photos: editingPhotos.slice(0,MAX_PHOTOS),
