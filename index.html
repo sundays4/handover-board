@@ -151,6 +151,8 @@ nav.tabs::-webkit-scrollbar{display:none}
 .confirmCheck{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer;background:rgba(0,113,227,.06);font:inherit;text-align:left;color:inherit}
 .confirmCheck.done{background:rgba(52,199,89,.14)}
 .confirmCheck input{width:22px;height:22px;flex:none}
+.compactCard{padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.compactTitle{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .confirmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px;margin-top:6px}
 .confirmCell{padding:5px 1px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#111;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden}
 .confirmCell.done{background:#f6cdd3;color:#111}
@@ -563,7 +565,6 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
     <button class="tab active" data-tab="staff" data-icon="人">スタッフ</button>
     <button class="tab" data-tab="board" data-icon="▦">ボード</button>
     <button class="tab" data-tab="chief" data-icon="🔒">チーフ</button>
-    <button class="tab" data-tab="done" data-icon="✓">完了</button>
     <button class="tab" data-tab="recurring" data-icon="▤">月間表</button>
     <button class="tab" data-tab="settings" data-icon="⚙">設定<span class="badge" id="historyBadge"></span></button>
   </nav>
@@ -571,7 +572,7 @@ body.hasSelection #addBtn{bottom:calc(84px + env(safe-area-inset-bottom))}
   <div id="filterBar"><div id="destChips"></div>
     <select id="catFilter" title="区分で絞り込む" aria-label="区分で絞り込む"></select></div>
   <main id="mainArea"></main>
-  <div class="versionNote">引継ボード v5.5（2026-12-30）<span id="demoTag"></span></div>
+  <div class="versionNote">引継ボード v5.6（2026-12-30）<span id="demoTag"></span></div>
 </div>
 
 <button id="mailAddBtn" aria-label="メールから追加">✉ メールから追加</button>
@@ -1691,6 +1692,14 @@ function contentMayOverflow(text){
   return est > 4;
 }
 function cardHTML(c, opts={}){
+  if(opts.compact){
+    const title = (displayContent(c)||"").split("\n")[0].slice(0,60);
+    return `<article class="card compactCard" data-card="${c.id}">
+      <div class="meta">${c.category?`<span class="tag">${esc(c.category)}</span>`:""}${c.priority==="urgent"?`<span class="tag urgentTag">重要</span>`:""}${deadlineTag(c)}</div>
+      <div class="content compactTitle">${esc(title)}</div>
+      ${confirmGridHTML(c)}
+    </article>`;
+  }
   const photos = (c.photos||[]).map((p,i)=>{
     if(isPdf(p)) return `<button type="button" class="pdfChip" data-pdf-path="${esc(p)}">📄 PDFを開く</button>`;
     const src = photoSrc(p);
@@ -2199,11 +2208,12 @@ function renderSettings(){
     ${foldSection("destinations", "宛先の管理", state.destinations.length, body("destinations", destinationsBody))}
     ${foldSection("categories", "区分の管理", state.categories.length, body("categories", categoriesBody))}
     ${foldSection("rules", "ルール", state.cards.filter(c=>c.status==="rule").length, body("rules", rulesBody))}
+    ${foldSection("done", "完了", state.cards.filter(c=>c.status==="done").length, body("done", ()=>renderDone()))}
     ${foldSection("history", "変更履歴", state.historyLoaded ? state.history.length : state.historyUnread, body("history", historyBody))}
     <div class="inlineForm" style="margin-top:18px">
       <button class="cancelBtn" id="settingsLogoutBtn">ログアウト</button>
     </div>
-    <div class="versionNote" style="display:block">引継ボード v5.5（2026-12-30）</div>
+    <div class="versionNote" style="display:block">引継ボード v5.6（2026-12-30）</div>
   </div>`;
 }
 function renderSearch(){
@@ -2445,7 +2455,7 @@ function renderStaff(){
       <span class="dragHandle" data-drag-staff="${x.id}" role="button" aria-label="${esc(x.name)}をドラッグして並び替え" title="ドラッグして並び替え">≡</span>
       <button type="button" class="staffNameBtn" data-open-staff="${esc(x.name)}">${esc(x.name)}</button>
       ${x.name===state.myName?`<span class="tag selfTag">自分</span>`:""}
-      ${cardCnt?`<span class="tag">担当 ${cardCnt}</span>`:""}
+      ${cardCnt?`<span class="chipBadge" title="担当の引継ぎ">${cardCnt>99?"99+":cardCnt}</span>`:""}
       ${todoCnt?`<span class="chipBadge" title="未完了TODO">${todoCnt>99?"99+":todoCnt}</span>`:""}
       <button class="miniBtn danger" data-delete-staff="${x.id}">削除</button>
     </div>`;
@@ -2491,7 +2501,7 @@ function renderStaffPage(name){
     <textarea class="memoText" id="staffMemoText" placeholder="${esc(name)}のメモ（複数行OK）" aria-label="${esc(name)}のメモ">${esc(state.memos[name] || "")}</textarea>
     <div class="memoSaveState" id="memoSaveState">${state.memos[name] ? "保存済み" : ""}</div>
     <h3>${esc(name)}宛ての引継ぎ（未完了 ${cards.length}件）</h3>
-    ${cards.length ? (state.confirmFor=name, cards.map(c=>cardHTML(c)).join(""))
+    ${cards.length ? (state.confirmFor=name, cards.map(c=>cardHTML(c,{compact:true})).join(""))
                    : `<div class="empty">担当の引継ぎはまだありません</div>`}
     <div class="inlineForm"><button class="primaryBtn" data-add-card-for="${esc(name)}">＋ ${esc(name)}宛ての引継ぎを追加</button></div>
   </div>`;
